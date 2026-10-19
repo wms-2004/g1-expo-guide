@@ -1,0 +1,71 @@
+# 宇树 G1 三维导航参数(线上线下共用)。尺寸/步态能力按 G1 填, 换机器人只改这一份。
+frame_id: map
+
+# ---- 机器模型(规划器的安全边界) ----
+robot:
+  footprint_radius: 0.35        # 躯干/手臂水平半径
+  body_height: 1.35             # 需要净空的总高度(G1 约 1.32m)
+  safety_margin: 0.05           # 统一加的额外水平安全边
+  step_up: 0.15                 # 能上的最大台阶(决定 A* 允许上几格)
+  step_down: 0.20               # 能下的最大落差
+  support_xy_radius: 0.10       # 地面支撑水平容差(补点云缝隙)
+  support_depth: 0.20           # 地面支撑垂直容差
+  foot_clearance: 0.10          # 脚能直接迈过去的高度(以下不挡靠近)
+  step_reach: 0.50              # 迈步够得着的水平距离(人型抬腿迈步, 要按实机标定)
+  edge_margin: 0.18             # 落脚点半径内不能有落差(平台边/坑沿), 防贴边摔下去
+  body_segments:                # ((z下沿, z上沿, 半径)) 从落脚面算起
+    - [0.10, 0.35, 0.12]        # 小腿 + 脚(腿细, 躯干才是宽的那个)
+    - [0.35, 1.05, 0.32]        # 躯干 + 手臂
+    - [1.05, 1.35, 0.25]        # 头 + 肩
+
+# ---- 代价 ----
+cost:
+  slope_cost: 2.0               # 每米升降的额外代价
+  risk_weight: 1.5              # 贴着禁行带的惩罚(阿杰 preblocked_costmap_weight)
+  risk_radius: 0.30
+  edge_weight: 1.0              # 离落差越近代价越高: 让人型在楼梯/平台/坑沿走中间
+  edge_band: 0.80               # 边缘代价作用带宽 m
+  edge_drop_ref: 0.30           # 落差到这个量级算满代价(配合 foot_clearance)
+  clear_weight: 1.5             # 净空代价: 离墙/落差越近越贵, 走廊里走中间
+  clear_band: 0.80              # 净空代价作用带宽 m
+  prefer_low: true
+
+# ---- 规划 ----
+planner:
+  region_margin: [12.0, 30.0]   # 先在小范围规划, 失败再放大(大图靠这个跑得动)
+  max_nodes: 3000000            # 单次规划的体素上限, 超了报错提醒调 res
+  max_plan_distance: 30.0       # 滚动窗口: 目标再远也只规划前方这么多米(控住耗时/内存)
+  replan_period: 1.0            # 在线重规划周期 (s)
+  goal_xy_tolerance: 0.25
+
+# ---- 话题与坐标系 ----
+topics:
+  map_frame: map                # FAST-LIO + ICP 定位给出的全局系
+  base_frame: nav_base          # 现有 nav_adapter 输出的虚拟直立机体
+  goal_topic: /goal_pose        # RViz "2D Goal Pose" 或上层直接发
+  plan_topic: /nav3d/plan       # 3D 路径 (nav_msgs/Path)
+  marker_topic: /nav3d/markers  # 可视化
+  local_cloud_topic: /cloud_registered   # FAST-LIO 配准后点云(用来叠动态障碍)
+  local_cloud_frame: camera_init
+  cmd_vel_topic: /nav/cmd_vel_raw        # 进现有 velocity_smoother -> velocity_gate
+
+# ---- 路径跟踪(输出速度指令, 人型步态由 G1 SDK 桥负责) ----
+controller:
+  max_linear: 0.30              # 与 g1_nav/velocity_gate 的上限一致
+  max_angular: 0.60
+  lookahead: 0.60               # 纯跟踪前视距离
+  goal_tolerance: 0.25
+  yaw_tolerance: 0.25
+  slow_down_slope: 4.0          # 坡度越大越慢
+  heading_gain: 1.5             # 航向误差 -> 角速度的增益
+  slow_down_risk: 1.0           # 越靠近禁行带越慢
+  min_speed_scale: 0.35
+  # ---- 局部避障层(人/叉车等动态障碍) ----
+  emergency_zone: 0.55          # 机体前方这个距离内有障碍 -> 立刻停车等它过去
+  slow_zone: 1.2                # 这个距离内开始线性减速
+  obstacle_timeout: 1.0          # 障碍点云超过这么久没更新 -> 报警并按无障碍处理(上游有 velocity_gate 兜底)
+  resume_hold: 0.5              # 障碍走开后还要再观察这么久才恢复(滞环, 防走走停停)
+  stale_plan_timeout: 3.0       # 路径超时停车(秒)。**必须 > 2×planner.replan_period**
+                                # 否则"上一次规划还在算"就会被判超时->走走停停:
+                                # 200 m 赛道上规划一次约 1.0 s, 原来设 1.0 s, 闭环仿真
+                                # 实测 41% 的时间在停车、平均速度只有 0.15 m/s。

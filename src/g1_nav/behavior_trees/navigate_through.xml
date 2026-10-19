@@ -1,0 +1,34 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="4">
+      <PipelineSequence>
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1">
+            <Sequence>
+              <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="0.5"/>
+              <ComputePathThroughPoses goals="{goals}" path="{raw_path}" planner_id="nav_aplanner"/>
+              <SmoothPath unsmoothed_path="{raw_path}" smoothed_path="{path}" smoother_id="SmoothPath" max_smoothing_duration="0.2" check_for_collisions="true"/>
+            </Sequence>
+            <ClearEntireCostmap service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1">
+          <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="goal_checker"/>
+          <ClearEntireCostmap service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback>
+        <GoalUpdated/>
+        <RoundRobin>
+          <Sequence>
+            <ClearEntireCostmap service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Wait wait_duration="3.0"/>
+          <BackUp backup_dist="0.15" backup_speed="0.05"/>
+          <Spin spin_dist="0.5"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

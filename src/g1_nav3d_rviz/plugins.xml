@@ -1,0 +1,5 @@
+<library path="waypoint_tool">
+  <class name="g1_nav3d_rviz/WaypointPose" type="g1_nav3d_rviz::WaypointPose" base_class_type="rviz_common::Tool">
+    <description>按住鼠标设置航点位置，拖动设置方向，松开只加入草稿。</description>
+  </class>
+</library>

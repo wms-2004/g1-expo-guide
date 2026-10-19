@@ -1,0 +1,71 @@
+<?xml version="1.0" ?>
+<!-- 最小测试场景: 8x6 房间(四堵墙) + 一级 15cm 台阶 + 两根 3cm 桩 + 一个球
+     用来验证 tools/import_world.py 的 SDF 解析/栅格化, 以及导入后的路径规划。 -->
+<sdf version="1.6">
+  <world name="mini">
+    <model name="ground">
+      <static>true</static>
+      <link name="link">
+        <collision name="c">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+        </collision>
+      </link>
+    </model>
+    <model name="wall_north">
+      <static>true</static>
+      <pose>4 3 0.5 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><box><size>8 0.2 1.0</size></box></geometry>
+      </collision></link>
+    </model>
+    <model name="wall_south">
+      <static>true</static>
+      <pose>4 -3 0.5 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><box><size>8 0.2 1.0</size></box></geometry>
+      </collision></link>
+    </model>
+    <model name="wall_west">
+      <static>true</static>
+      <pose>0 0 0.5 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><box><size>0.2 6 1.0</size></box></geometry>
+      </collision></link>
+    </model>
+    <model name="wall_east">
+      <static>true</static>
+      <pose>8 0 0.5 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><box><size>0.2 6 1.0</size></box></geometry>
+      </collision></link>
+    </model>
+    <model name="step_15cm">
+      <static>true</static>
+      <pose>4 0 0.075 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><box><size>1.0 2.0 0.15</size></box></geometry>
+      </collision></link>
+    </model>
+    <model name="pole_1">
+      <static>true</static>
+      <pose>2 -1.5 0.5 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><cylinder><radius>0.015</radius><length>1.0</length></cylinder></geometry>
+      </collision></link>
+    </model>
+    <model name="pole_2">
+      <static>true</static>
+      <pose>2.0 -0.4 0.5 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><cylinder><radius>0.015</radius><length>1.0</length></cylinder></geometry>
+      </collision></link>
+    </model>
+    <model name="ball">
+      <static>true</static>
+      <pose>6 2 0.3 0 0 0</pose>
+      <link name="link"><collision name="c">
+        <geometry><sphere><radius>0.3</radius></sphere></geometry>
+      </collision></link>
+    </model>
+  </world>
+</sdf>

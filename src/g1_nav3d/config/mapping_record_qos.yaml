@@ -1,0 +1,15 @@
+/cloud:
+  history: keep_last
+  depth: 20
+  reliability: best_effort
+  durability: volatile
+/imu:
+  history: keep_last
+  depth: 400
+  reliability: best_effort
+  durability: volatile
+/Odometry:
+  history: keep_last
+  depth: 100
+  reliability: best_effort
+  durability: volatile

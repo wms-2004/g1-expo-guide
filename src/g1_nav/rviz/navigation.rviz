@@ -1,0 +1,84 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+Visualization Manager:
+  Class: ''
+  Global Options:
+    Fixed Frame: map
+    Background Color: 35; 35; 35
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Occupancy Map
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+      Alpha: 0.5
+    - Class: rviz_default_plugins/PointCloud2
+      Name: PCD
+      Enabled: true
+      Topic:
+        Value: /global_map
+        Durability Policy: Transient Local
+      Color Transformer: FlatColor
+      Color: 170; 170; 170
+      Size (Pixels): 2
+    - Class: rviz_default_plugins/PointCloud2
+      Name: ICP Matched
+      Enabled: true
+      Topic:
+        Value: /cur_scan_in_map
+      Color Transformer: FlatColor
+      Color: 0; 255; 0
+      Size (Pixels): 3
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Live Obstacles
+      Enabled: true
+      Topic:
+        Value: /nav/obstacles
+        Reliability Policy: Best Effort
+      Color Transformer: FlatColor
+      Color: 255; 80; 0
+      Size (Pixels): 3
+    - Class: rviz_default_plugins/Path
+      Name: A Star Path
+      Enabled: true
+      Topic:
+        Value: /plan
+      Color: 0; 170; 255
+    - Class: rviz_default_plugins/Path
+      Name: Smoothed Path
+      Enabled: true
+      Topic:
+        Value: /plan_smoothed
+      Color: 255; 255; 0
+    - Class: rviz_default_plugins/Map
+      Name: Local Costmap
+      Enabled: true
+      Topic:
+        Value: /local_costmap/costmap
+      Alpha: 0.5
+      Color Scheme: costmap
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: nav2_rviz_plugins/GoalTool
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 15
+      Pitch: 0.7
+      Yaw: 0.8
+      Focal Point: {X: 0, Y: 0, Z: 0}
+Window Geometry:
+  Width: 1400
+  Height: 900

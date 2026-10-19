@@ -1,0 +1,8 @@
+{
+  "date": "2026-10-17",
+  "source": "PC2 $WS_ROOT",
+  "snapshot_source_files": 330,
+  "dependency_snapshot": "deploy/g1_transfer_20261016/nav_ws_src_G1_20261016.tar.gz",
+  "runtime_draft_stations": 7,
+  "motion_performed_for_packaging": false
+}

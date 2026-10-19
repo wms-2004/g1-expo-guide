@@ -1,0 +1,45 @@
+# ---- ROS 2 / colcon 构建产物 ----
+build/
+install/
+log/
+__pycache__/
+*.pyc
+*.pyo
+
+# ---- 本机私有配置（含内网 IP、账号，绝不提交）----
+.env
+.env.local
+*.env
+config/local_*.yaml
+config/*_local.yaml
+
+# ---- 运行时生成的个性化数据 ----
+# 航点文件记录了真实场地坐标与展品布置，公开会暴露实际场地布局
+missions/waypoints.yaml
+missions/*.yaml
+!missions/example_waypoints.yaml
+# 本地生成的地图与点云
+maps/*.pgm
+maps/*.npz
+maps/*.pcd
+src/FAST_LIO/PCD/*.pcd
+src/FAST_LIO/PCD/*.bin
+src/FAST_LIO/PCD/*.yaml
+# 备份与临时产物
+*.bak
+*.orig
+*~
+.deploy/
+review/
+
+# ---- 第三方二进制依赖（体积大，用 dependencies/README 说明获取方式）----
+dependencies/wheels/
+dependencies/unitree_sdk2/
+dependencies/livox_sdk_arm64/
+
+# ---- 系统与编辑器 ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

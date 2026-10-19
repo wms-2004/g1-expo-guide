@@ -1,0 +1,41 @@
+# 示例航点文件 —— 这是模板，不是你真实场地的坐标。
+#
+# 真实航点保存在 missions/waypoints.yaml，该文件已被 .gitignore 忽略。
+# 保存你自己的航点：RViz 中用「航点方向」加入站点后，在面板点击保存，
+# 或直接编辑 missions/waypoints.yaml。
+#
+# 载入方式见 使用说明.md 的「多航点」章节；载入不会自动行走。
+
+frame_id: map
+waypoints:
+- position:
+  - 0.0
+  - 0.0
+  - 0.0
+  orientation:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+  # 到站后播放的音频文件路径（本地文件，非网络地址）；留空则不播放
+  audio: ''
+- position:
+  - 3.0
+  - 4.0
+  - 0.0
+  orientation:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+  audio: ''
+- position:
+  - 6.0
+  - 8.0
+  - 0.0
+  orientation:
+  - 0.0
+  - 0.0
+  - 0.7071068
+  - 0.7071068
+  audio: ''

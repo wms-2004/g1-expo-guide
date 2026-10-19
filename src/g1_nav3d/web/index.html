@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>g1_nav3d — 3D 体素地图 + 路径规划</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1117;color:#e6edf3;
+            font:13px/1.5 "Noto Sans CJK SC",system-ui,sans-serif;overflow:hidden}
+  #c{position:absolute;left:0;top:0;width:100%;height:100%;cursor:crosshair;display:block}
+  #hud{position:absolute;left:12px;top:12px;padding:10px 12px;border-radius:8px;
+       background:#161b22cc;border:1px solid #30363d;max-width:330px}
+  #hud b{color:#58a6ff}
+  #stat{position:absolute;right:12px;top:12px;padding:10px 12px;border-radius:8px;
+        background:#161b22cc;border:1px solid #30363d;min-width:190px;white-space:pre}
+  button{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;
+         padding:3px 8px;cursor:pointer}
+  button:hover{background:#30363d}
+  .k{color:#8b949e}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div><b>g1_nav3d 网页版</b> — 3D 体素图 + 路径规划</div>
+  <div class="k">左键拖=旋转 · 右键/Shift 拖=平移 · 滚轮=缩放</div>
+  <div class="k">单击=设起点 · 再单击=设终点(自动规划)</div>
+  <div>
+    <button onclick="mode='start'">设起点</button>
+    <button onclick="mode='goal'">设终点</button>
+    <button onclick="resetView()">复位视角</button>
+    <button onclick="topView()">俯视</button>
+    <button onclick="plan()">重新规划</button>
+  </div>
+  <div id="mapinfo" class="k"></div>
+</div>
+<div id="stat">载入中…</div>
+<script>
+// ---------- 极简 3D: 高度场四棱柱 + 画家算法, 不依赖任何库 ----------
+let meta=null, H=null, W=0, Hh=0, stride=1;
+let cam={az:-0.6, el:0.85, dist:60, tx:0, ty:0, tz:0};
+let start=null, goal=null, path=null, mode='start';
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+
+function resize(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;
+                  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);draw();}
+addEventListener('resize',resize);
+
+async function boot(){
+  meta=await (await fetch('/api/meta')).json();
+  const buf=await (await fetch('/api/height')).arrayBuffer();
+  H=new Float32Array(buf);
+  stride=meta.stride; W=meta.nx; Hh=meta.ny;
+  cam.tx=(meta.bounds[0][0]+meta.bounds[1][0])/2;
+  cam.ty=(meta.bounds[0][1]+meta.bounds[1][1])/2;
+  cam.dist=Math.max(meta.bounds[1][0]-meta.bounds[0][0], meta.bounds[1][1]-meta.bounds[0][1])*0.9;
+  start=meta.default_start; goal=meta.default_goal;
+  document.getElementById('mapinfo').textContent =
+    `地图 ${meta.shape.join('×')} @${meta.res}m, 占据 ${meta.occupied} 格`;
+  resetView(); await plan();
+}
+
+function resetView(){cam.az=-0.6;cam.el=0.85;draw();}
+function topView(){cam.az=0;cam.el=1.5707;draw();}
+
+function project(p){                       // 世界 -> 屏幕(透视)
+  const ca=Math.cos(cam.az), sa=Math.sin(cam.az), ce=Math.cos(cam.el), se=Math.sin(cam.el);
+  let x=p[0]-cam.tx, y=p[1]-cam.ty, z=p[2]-cam.tz;
+  let x1= ca*x+sa*y, y1=-sa*x+ca*y, z1=z;
+  let y2= ce*y1 - se*z1, z2= se*y1 + ce*z1;
+  const zc = z2 + cam.dist;
+  if(zc<0.05) return null;
+  const f = Math.min(cv.width,cv.height)/(2*devicePixelRatio)*1.15;
+  return [cv.width/(2*devicePixelRatio)+f*x1/zc, cv.height/(2*devicePixelRatio)-f*y2/zc, zc];
+}
+function pickPlane(mx,my,zref){             // 屏幕射线 & 平面 z=zref 的精确交点
+  const f = Math.min(cv.width,cv.height)/(2*devicePixelRatio)*1.15;
+  const ca=Math.cos(cam.az), sa=Math.sin(cam.az), ce=Math.cos(cam.el), se=Math.sin(cam.el);
+  const u=(mx-cv.width/(2*devicePixelRatio))/f, v=(cv.height/(2*devicePixelRatio)-my)/f;
+  const z1=zref-cam.tz;
+  if(Math.abs(ce)<1e-3) return [ca*u*cam.dist - sa*v*cam.dist + cam.tx,
+                                sa*u*cam.dist + ca*v*cam.dist + cam.ty];   // 俯视: 正交近似
+  const zc=(z1/ce+cam.dist)/(1-se*v/ce);
+  const x1=u*zc, y1=(v*zc+se*z1)/ce;
+  return [ca*x1-sa*y1+cam.tx, sa*x1+ca*y1+cam.ty];
+}
+function heightAt(x,y){                      // 查高度场(最近格)
+  if(!H) return 0;
+  const i=Math.round((x-meta.origin[0])/meta.res/stride-0.5),
+        j=Math.round((y-meta.origin[1])/meta.res/stride-0.5);
+  if(i<0||j<0||i>=W||j>=Hh) return 0;
+  const z=H[i*Hh+j];
+  return isFinite(z)?z:0;
+}
+function unproject(mx,my){                   // 迭代两次: 先按 z=cam.tz 求交, 再用该点高度求交
+  let xy=pickPlane(mx,my,cam.tz);
+  for(let k=0;k<2;k++) xy=pickPlane(mx,my,heightAt(xy[0],xy[1]));
+  return xy;
+}
+
+function cellTop(i,j){
+  const k=i*Hh+j; const z=H[k];
+  if(!isFinite(z)) return null;
+  return [meta.origin[0]+(i*stride+0.5)*meta.res,
+          meta.origin[1]+(j*stride+0.5)*meta.res, z];
+}
+function colorFor(z){
+  const t=Math.max(0,Math.min(1,(z-meta.zlo)/Math.max(1e-6,meta.zhi-meta.zlo)));
+  const r=Math.round(40+215*Math.pow(t,1.6)), g=Math.round(200*Math.sin(Math.PI*t)+40),
+        b=Math.round(230*(1-t)+30);
+  return `rgb(${r},${g},${b})`;
+}
+function draw(){
+  if(!H) return;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const quads=[];
+  for(let i=0;i<W-1;i++)for(let j=0;j<Hh-1;j++){
+    const p00=cellTop(i,j),p10=cellTop(i+1,j),p01=cellTop(i,j+1),p11=cellTop(i+1,j+1);
+    if(!p00||!p10||!p01||!p11) continue;
+    const top=[p00,p10,p11,p01].map(project);
+    if(top.some(p=>!p)) continue;
+    quads.push({z:(top[0][2]+top[2][2])/2, top, zz:p00[2], col:colorFor(p00[2])});
+  }
+  quads.sort((a,b)=>b.z-a.z);
+  for(const q of quads){
+    ctx.beginPath();ctx.moveTo(q.top[0][0],q.top[0][1]);
+    for(let k=1;k<4;k++)ctx.lineTo(q.top[k][0],q.top[k][1]);
+    ctx.closePath();ctx.fillStyle=q.col;ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.18)';ctx.lineWidth=0.5;ctx.stroke();
+  }
+  if(path&&path.length>1){
+    ctx.beginPath();
+    path.forEach((p,k)=>{const s=project(p); if(!s)return; k?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1]);});
+    ctx.strokeStyle='#4da3ff';ctx.lineWidth=3;ctx.stroke();
+  }
+  dot(start,'#3fb950','S'); dot(goal,'#f85149','G');
+}
+function dot(p,col,label){
+  if(!p) return; const s=project(p); if(!s) return;
+  ctx.beginPath();ctx.arc(s[0],s[1],7,0,7);ctx.fillStyle=col;ctx.fill();
+  ctx.fillStyle='#0d1117';ctx.font='bold 10px sans-serif';ctx.textAlign='center';
+  ctx.fillText(label,s[0],s[1]+3.5);
+}
+
+async function plan(){
+  if(!start||!goal) return;
+  const q=`start=${start[0]},${start[1]}&goal=${goal[0]},${goal[1]}`;
+  const r=await (await fetch('/api/plan?'+q)).json();
+  path=r.waypoints||null;
+  document.getElementById('stat').textContent =
+    r.ok? `路径: ${r.waypoints.length} 点\n长度: ${r.length.toFixed(2)} m\n最高: ${r.zmax.toFixed(2)} m\n单次规划: ${r.seconds.toFixed(2)} s\n可通行体素: ${r.nodes}`
+        : `无解\n${r.reason||''}`;
+  if(r.ok && r.start) document.getElementById('stat').textContent +=
+    `\n起点 (${r.start[0]}, ${r.start[1]})\n终点 (${r.goal[0]}, ${r.goal[1]})` +
+    (r.snapped? '\n(点得不在可走区, 已吸附到最近的可走点)' : '');
+  draw();
+}
+
+// ---------- 交互 ----------
+let drag=null;
+cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,tx:cam.tx,ty:cam.ty,
+                                        pan:e.button===2||e.shiftKey,moved:0};});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mouseup',e=>{
+  if(!drag) return;
+  const moved=drag.moved; drag=null;
+  if(moved>4) return;
+  const xy=unproject(e.clientX,e.clientY);
+  if(mode==='start'){start=[xy[0],xy[1],0];mode='goal';}
+  else {goal=[xy[0],xy[1],0];mode='start';}
+  plan();
+});
+addEventListener('mousemove',e=>{
+  if(!drag) return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  drag.moved=Math.max(drag.moved,Math.abs(dx)+Math.abs(dy));
+  if(drag.pan){cam.tx=drag.tx-dx*cam.dist*0.0015;cam.ty=drag.ty+dy*cam.dist*0.0015;}
+  else{cam.az=drag.az+dx*0.008;cam.el=Math.max(-0.2,Math.min(1.55,drag.el+dy*0.006));}
+  draw();
+});
+cv.addEventListener('wheel',e=>{e.preventDefault();
+  cam.dist=Math.max(2,Math.min(500,cam.dist*Math.exp(e.deltaY*0.001)));draw();},{passive:false});
+boot().then(resize);
+if(location.search.includes('debug')) setTimeout(()=>{      // ?debug=1 把自检信息打到页面上
+  document.getElementById('stat').textContent='DEBUG\n'+JSON.stringify(window.__nav.info())+
+    '\nproj(0,0,0)='+JSON.stringify((window.__nav.project([0,0,0])||[]).map(v=>Math.round(v)))+
+    '\nproj(8,3,0)='+JSON.stringify((window.__nav.project([8,3,0])||[]).map(v=>Math.round(v)))+
+    '\npick(640,430)='+JSON.stringify(window.__nav.pick(640,430).map(v=>Math.round(v*100)/100));
+},800);
+window.__nav={                                    // 调试/自检用
+  info:()=>({meta,cam,W,Hh,stride,cvw:cv.width,cvh:cv.height,dpr:devicePixelRatio,
+             clientW:cv.clientWidth,clientH:cv.clientHeight,
+             nan:Array.from(H||[]).filter(v=>!isFinite(v)).length,total:(H||[]).length}),
+  project:p=>project(p), pick:(x,y)=>unproject(x,y), plan, draw,
+  set:(k,v)=>{cam[k]=v;draw();}
+};
+</script>
+</body>
+</html>

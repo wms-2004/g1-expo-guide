@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.16)
+project(fast_lio_localization)
+find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+ament_python_install_package(${PROJECT_NAME})
+install(PROGRAMS scripts/global_localization.py scripts/transform_fusion.py scripts/publish_initial_pose.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config rviz_cfg DESTINATION share/${PROJECT_NAME}
+  FILES_MATCHING PATTERN "*.launch.py" PATTERN "*.yaml" PATTERN "localization_ros2.rviz")
+install(FILES README.md LICENSE DESTINATION share/${PROJECT_NAME})
+ament_package()

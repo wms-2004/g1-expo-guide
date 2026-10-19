@@ -1,0 +1,530 @@
+"""Stage waypoints without moving; dispatch fresh goals only after Start."""
+import json
+from copy import deepcopy
+from collections import deque
+import math
+import time
+import uuid
+from pathlib import Path as FilePath
+
+import numpy as np
+import rclpy
+from geometry_msgs.msg import PointStamped, PoseStamped, Twist
+from nav_msgs.msg import Path, Odometry
+from rclpy.node import Node
+from rclpy.qos import QoSProfile, DurabilityPolicy, qos_profile_sensor_data
+from scipy.spatial.transform import Rotation
+from std_msgs.msg import Empty, String
+from std_srvs.srv import Trigger
+from tf2_ros import Buffer, TransformListener
+from visualization_msgs.msg import Marker, MarkerArray
+
+from .params import load_config
+from .traversal import GroundReference
+from .waypoints import WaypointQueue, read_mission, save_mission
+from .audio import audio_duration, audio_name
+from .stationary import StationaryObserver
+
+
+def stamp_key(stamp):
+    return stamp.sec * 1000000000 + stamp.nanosec
+
+
+class WaypointManager(Node):
+    def __init__(self):
+        super().__init__('nav3d_waypoints')
+        self.declare_parameter('map_file', '')
+        self.declare_parameter('accept_clicks', True)
+        self.declare_parameter('config_file', '')
+        self.declare_parameter('mission_file', str(FilePath.home()/'nav_ws/missions/waypoints.yaml'))
+        config = self.get_parameter('config_file').value or None
+        if config and config.startswith('package://g1_nav3d'):
+            from ament_index_python.packages import get_package_share_directory
+            config = config.replace('package://g1_nav3d', get_package_share_directory('g1_nav3d'))
+        self.cfg = load_config(config)
+        self.continuous = bool(self.cfg.get('mission', {}).get('continuous', True))
+        self._mission_token = None
+        self.stationary = StationaryObserver(speed_limit=self.cfg['controller']['terminal_settle_speed'],
+                                             yaw_rate_limit=self.cfg['controller']['terminal_yaw_settle_speed'])
+        self.frame = self.cfg['topics']['map_frame']
+        self.ground = GroundReference.load(self.get_parameter('map_file').value)
+        self.queue = WaypointQueue()
+        self.active_goal = None
+        self.owned_goals = deque(maxlen=1000)
+        self.bridge_disabled = False
+        self.message = '用“航点方向”拖出朝向加入草稿，点击面板开始执行'
+        self.velocity = self.hardware_velocity = None
+        self.velocity_time = self.hardware_time = 0.
+        self.stable_since = None
+        self.hold_deadline = None
+        self.audio_request = None
+        self.audio_ready_time = 0.
+        self.tf = Buffer()
+        self.listener = TransformListener(self.tf, self)
+        latch = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.policy_pub = self.create_publisher(String, '/nav3d/waypoint_policy', latch)
+        self.goal_pub = self.create_publisher(PoseStamped, self.cfg['topics']['goal_topic'], 10)
+        self.mission_pub = self.create_publisher(Path, '/nav3d/mission', 10)
+        self.cancel_pub = self.create_publisher(Empty, '/nav3d/cancel', 10)
+        self.state_pub = self.create_publisher(String, '/nav3d/waypoint_state', latch)
+        self.status_pub = self.create_publisher(String, '/nav3d/mission_status', latch)
+        self.mark_pub = self.create_publisher(MarkerArray, '/nav3d/waypoint_markers', latch)
+        self.audio_pub = self.create_publisher(String, '/nav3d/audio/request', 10)
+        if self.get_parameter('accept_clicks').value:
+            self.create_subscription(PointStamped, '/nav3d/waypoint_click', self.on_click, 10)
+        self.create_subscription(PoseStamped, '/nav3d/waypoint_pose', self.on_pose, 10)
+        # Volatile also receives live publications from transient-local publishers;
+        # do not replay an old task on startup or subscribe twice to one draft.
+        self.create_subscription(Path, '/nav3d/waypoints', self.on_path, 10)
+        self.create_subscription(String, '/nav3d/waypoint_draft', self.on_draft, 10)
+        self.create_subscription(String, '/nav3d/audio/status', self.on_audio,
+                                 QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.create_subscription(Odometry, '/nav/odom', self.on_velocity, qos_profile_sensor_data)
+        self.create_subscription(Twist, '/nav/hardware_cmd_vel', self.on_hardware, 10)
+        self.create_subscription(PoseStamped, '/nav3d/goal_reached', self.on_reached, 10)
+        self.create_subscription(String, '/nav3d/waypoint_passed', self.on_passed, 10)
+        self.create_subscription(PoseStamped, self.cfg['topics']['goal_topic'], self.on_external_goal, 10)
+        self.create_subscription(String, '/nav/bridge_status', self.on_bridge, 10)
+        self.create_subscription(String, '/nav3d/controller_status', self.on_controller, 10)
+        for name in ('start', 'cancel', 'clear', 'undo', 'save', 'load'):
+            self.create_service(Trigger, '/nav3d/waypoints/'+name,
+                                lambda req, res, action=name: self.action(action, res))
+        path = self.filename()
+        if path and FilePath(path).expanduser().is_file():
+            try:
+                self.queue.replace([self.support(w) for w in read_mission(path, self.frame)])
+                self.message = '已载入航点草稿；点击开始才会执行'
+            except Exception as exc:
+                self.message = f'航点载入失败：{exc}'
+                self.get_logger().error(self.message)
+        self.publish()
+        self.create_timer(.05, self.tick)
+
+    def filename(self):
+        path = self.get_parameter('mission_file').value
+        if path.startswith('package://g1_nav3d'):
+            from ament_index_python.packages import get_package_share_directory
+            path = path.replace('package://g1_nav3d', get_package_share_directory('g1_nav3d'))
+        return path
+
+    def support(self, waypoint):
+        level = self.ground.to_level(waypoint['position'])
+        height = self.ground.at(level[:2])[0]
+        if not np.isfinite(height):
+            raise ValueError('航点没有已验证地面支撑，请选在可通行地面上')
+        level[2] = height
+        position = (level-self.ground.level[:3, 3]) @ self.ground.level[:3, :3]
+        return dict(position=position.tolist(), orientation=waypoint['orientation'],
+                    audio=waypoint.get('audio', ''))
+
+    def convert(self, point, frame, orientation=None):
+        point = np.asarray(point, float)
+        if not np.isfinite(point).all():
+            raise ValueError('坐标包含非有限数值')
+        rotation = None if orientation is None else Rotation.from_quat(orientation)
+        if frame == self.ground.frame and frame != self.frame:
+            R = Rotation.from_matrix(self.ground.level[:3, :3].T)
+            point = (point-self.ground.level[:3, 3]) @ self.ground.level[:3, :3]
+            rotation = None if rotation is None else R*rotation
+        elif frame and frame != self.frame:
+            tr = self.tf.lookup_transform(self.frame, frame, rclpy.time.Time())
+            q, t = tr.transform.rotation, tr.transform.translation
+            R = Rotation.from_quat([q.x, q.y, q.z, q.w])
+            point = R.apply(point)+[t.x, t.y, t.z]
+            rotation = None if rotation is None else R*rotation
+        return self.support(dict(position=point.tolist(),
+                                 orientation=None if rotation is None else rotation.as_quat().tolist()))
+
+    def pose_waypoint(self, pose, frame):
+        p, q = pose.position, pose.orientation
+        quaternion = np.array([q.x, q.y, q.z, q.w])
+        if not np.isfinite(quaternion).all():
+            raise ValueError('朝向包含非有限数值')
+        orientation = quaternion if np.linalg.norm(quaternion) > 1e-6 else None
+        return self.convert([p.x, p.y, p.z], frame, orientation)
+
+    def edit(self, callback):
+        try:
+            callback()
+            self.message = f'草稿 {len(self.queue.draft)} 个航点；尚未执行'
+        except Exception as exc:
+            self.message = str(exc)
+            self.get_logger().warning(self.message)
+        self.publish()
+
+    def on_click(self, msg):
+        self.edit(lambda: self.queue.replace(self.queue.draft+[
+            self.convert([msg.point.x, msg.point.y, msg.point.z], msg.header.frame_id)]))
+
+    def on_pose(self, msg):
+        self.edit(lambda: self.queue.replace(self.queue.draft+[
+            self.pose_waypoint(msg.pose, msg.header.frame_id)]))
+
+    def on_path(self, msg):
+        self.edit(lambda: self.queue.replace([
+            self.pose_waypoint(p.pose, p.header.frame_id or msg.header.frame_id) for p in msg.poses]))
+
+    def on_draft(self, msg):
+        def replace():
+            from .waypoints import validate_waypoints
+            data = json.loads(msg.data)
+            if data.get('frame_id') != self.frame:
+                raise ValueError(f'航点必须在 {self.frame} 坐标系')
+            values = validate_waypoints(data['waypoints'])
+            self.queue.replace([self.support(w) for w in values])
+        self.edit(replace)
+
+    def dispatch(self):
+        if self.continuous:
+            return self.dispatch_mission()
+        self.stationary.reset()
+        w = self.queue.route[self.queue.index]
+        goal = PoseStamped()
+        goal.header.frame_id = self.frame
+        goal.header.stamp = self.get_clock().now().to_msg()
+        goal.pose.position.x, goal.pose.position.y, goal.pose.position.z = map(float, w['position'])
+        orientation = w['orientation']
+        if orientation is None:
+            if self.queue.index+1 < len(self.queue.route):
+                delta = np.array(self.queue.route[self.queue.index+1]['position'])-w['position']
+                delta = self.ground.level[:3, :3] @ delta
+                yaw = math.atan2(delta[1], delta[0])
+            else:
+                # At the final point keep the approach heading instead of turning to zero.
+                source = self.queue.route[self.queue.index-1]['position'] if self.queue.index else None
+                if source is None:
+                    tr = self.tf.lookup_transform(self.frame, self.cfg['topics']['base_frame'], rclpy.time.Time())
+                    source = [tr.transform.translation.x, tr.transform.translation.y, tr.transform.translation.z]
+                delta = self.ground.level[:3, :3] @ (np.array(w['position'])-source)
+                yaw = math.atan2(delta[1], delta[0])
+            orientation = (Rotation.from_matrix(self.ground.level[:3, :3].T)*
+                           Rotation.from_euler('z', yaw)).as_quat()
+        q = goal.pose.orientation
+        q.x, q.y, q.z, q.w = map(float, orientation)
+        self.queue.token = stamp_key(goal.header.stamp)
+        self.active_goal = goal
+        self.owned_goals.append((self.queue.token, deepcopy(goal.pose)))
+        # Every mission waypoint now stands still; an explicit heading aligns first.
+        mode = 'align' if w['orientation'] is not None else 'stop'
+        self.policy_pub.publish(String(data=json.dumps(dict(stamp=self.queue.token, mode=mode))))
+        self.goal_pub.publish(goal)
+        self.message = f'执行航点 {self.queue.index+1}/{len(self.queue.route)}'
+        self.publish()
+
+    def dispatch_mission(self):
+        mission = Path()
+        mission.header.frame_id = self.frame
+        mission.header.stamp = self.get_clock().now().to_msg()
+        for waypoint in self.queue.route:
+            pose = PoseStamped(); pose.header = deepcopy(mission.header)
+            pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = map(float, waypoint['position'])
+            orientation = waypoint['orientation'] or [0., 0., 0., 0.]
+            q = pose.pose.orientation; q.x, q.y, q.z, q.w = map(float, orientation)
+            mission.poses.append(pose)
+        self._mission_token = stamp_key(mission.header.stamp)
+        self.queue.token = self._mission_token
+        self.active_goal = deepcopy(mission.poses[-1])
+        self.stationary.reset()
+        self.hold_deadline = self.stable_since = None
+        self.mission_pub.publish(mission)
+        dwell = self.cfg.get('mission', {}).get('waypoint_dwell_seconds', 5.)
+        self.message = f'前往航点 1/{len(self.queue.route)}；每站停车{dwell:g}秒后继续'
+        self.publish()
+
+    def on_passed(self, msg):
+        if not self.continuous or not self.queue.active or self._mission_token is None:
+            return
+        try:
+            data = json.loads(msg.data)
+            index = data['index']
+            if (data['stamp'] != self._mission_token or type(index) is not int
+                    or not self.queue.index <= index < len(self.queue.route)-1):
+                return
+        except (ValueError, TypeError, KeyError):
+            return
+        # Feedback is cumulative, so a delayed progress event cannot hold the
+        # UI behind a later event or cause a duplicate passage to skip a point.
+        while self.queue.index <= index:
+            self.queue.reached(self._mission_token)
+            self.queue.token = self._mission_token
+        self.message = f'前往航点 {self.queue.index+1}/{len(self.queue.route)}'
+        self.publish()
+
+    def on_reached(self, msg):
+        # A delayed completion or identical repeated waypoint must not skip a goal.
+        if self.active_goal is None or msg.header.frame_id != self.frame:
+            return
+        if msg.pose != self.active_goal.pose:
+            return
+        if self.continuous:
+            if (not self.queue.active or stamp_key(msg.header.stamp) != self._mission_token):
+                return
+            # This receipt confirms the entire ordered mission. Progress and
+            # completion use different ROS topics and may arrive out of order.
+            while self.queue.active:
+                self.queue.token = self._mission_token
+                self.queue.reached(self._mission_token)
+            self.active_goal = None
+            self._mission_token = None
+            self.message = '全部航点已完成，机器人保持停车'
+            self.publish()
+            return
+        if self.queue.arrive(stamp_key(msg.header.stamp)):
+            self.stationary.reset()
+            self.stable_since = None
+            self.hold_deadline = time.monotonic()+10.
+            self.message = f'航点 {self.queue.index+1} 已到达，等待站稳'
+            self.publish()
+
+    def on_velocity(self, msg):
+        v = msg.twist.twist
+        self.velocity = np.array([v.linear.x, v.linear.y, v.angular.z])
+        self.velocity_time = time.monotonic()
+        p, q = msg.pose.pose.position, msg.pose.pose.orientation
+        yaw = math.atan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z))
+        stamp = stamp_key(msg.header.stamp)
+        self.stationary.add(self.velocity_time, [p.x, p.y], yaw, self.velocity,
+                            source_stamp=stamp if stamp else None)
+
+    def on_hardware(self, msg):
+        self.hardware_velocity = np.array([msg.linear.x, msg.linear.y, msg.angular.z])
+        self.hardware_time = time.monotonic()
+        if not np.isfinite(self.hardware_velocity).all() or np.any(self.hardware_velocity != 0.):
+            self.stationary.reset()
+            self.stable_since = None
+
+    def standing(self, now):
+        stable = (self.velocity is not None and self.hardware_velocity is not None
+                  and now-self.velocity_time < .6 and now-self.hardware_time < .6
+                  and np.isfinite(self.velocity).all() and np.isfinite(self.hardware_velocity).all()
+                  and self.stationary.stable(now)
+                  and np.max(np.abs(self.hardware_velocity)) < 1e-5)
+        if not stable:
+            self.stable_since = None
+            if (now-self.velocity_time >= .6 or now-self.hardware_time >= .6
+                    or self.hardware_velocity is None or not np.isfinite(self.hardware_velocity).all()
+                    or np.any(self.hardware_velocity != 0.)):
+                self.stationary.reset()
+            return False
+        if self.stable_since is None:
+            self.stable_since = now
+        return now-self.stable_since >= .35
+
+    def tick(self):
+        if self.continuous:
+            return  # Passage/completion events advance the mission without stop/audio waits.
+        if not self.queue.active or self.queue.state == 'running':
+            return
+        now = time.monotonic()
+        if self.hold_deadline is not None and now > self.hold_deadline:
+            if self.queue.state != 'playing':
+                return self.cancel('stationary_timeout', '到站后无法确认持续站稳，任务已停车')
+            return self.cancel('audio_error', '停车或播放超时，任务已停车')
+        if self.queue.state == 'playing':
+            if now-self.audio_ready_time > 2.:
+                self.cancel('audio_error', '音频节点失联，任务已停车')
+            return
+        if not self.standing(now):
+            return
+        w = self.queue.route[self.queue.index]
+        if self.queue.state == 'settling' and w.get('audio'):
+            try:
+                duration = audio_duration(w['audio'])
+                if now-self.audio_ready_time > 2.:
+                    raise ValueError('音频节点未就绪')
+                self.audio_request = uuid.uuid4().hex
+                self.queue.state = 'playing'
+                self.hold_deadline = now+duration+15.
+                self.audio_pub.publish(String(data=json.dumps(dict(action='play',
+                    request_id=self.audio_request, token=self.queue.token,
+                    file=str(FilePath(w['audio']).expanduser().resolve())))))
+                self.message = f'航点 {self.queue.index+1} 播放：{audio_name(w["audio"])}'
+                self.publish()
+            except Exception as exc:
+                self.cancel('audio_error', f'音频播放失败，任务已停车：{exc}')
+            return
+        token = self.queue.token
+        if self.queue.finish_stop(token):
+            self.hold_deadline = None
+            if self.queue.active:
+                try:
+                    self.dispatch()
+                except Exception as exc:
+                    self.cancel('dispatch_error', f'下一航点失败，任务已停车：{exc}')
+            else:
+                self.active_goal = None
+                self.message = '全部航点及音频已完成，机器人保持停车'
+                self.publish()
+
+    def on_audio(self, msg):
+        try:
+            event = json.loads(msg.data)
+            if not isinstance(event, dict): return
+            if event.get('event') == 'ready':
+                self.audio_ready_time = time.monotonic()
+                return
+            if (not self.queue.active or self.queue.state != 'playing'
+                    or self.audio_request is None or event.get('request_id') != self.audio_request
+                    or event.get('token') != self.queue.token):
+                return
+            if event.get('event') == 'finished':
+                self.audio_request = None
+                self.queue.state = 'audio_settling'
+                self.stable_since = None
+                self.hold_deadline = time.monotonic()+10.
+                self.message = f'航点 {self.queue.index+1} 播放完成，准备下一点'
+                self.publish()
+            elif event.get('event') in ('error', 'stopped'):
+                self.cancel('audio_error', '音频未完成，任务已停车：'+str(event.get('message', '播放中断')))
+        except (ValueError, TypeError):
+            return
+
+    def stop_audio(self):
+        self.stationary.reset()
+        if self.audio_request is not None:
+            self.audio_pub.publish(String(data=json.dumps(dict(action='stop',
+                request_id=self.audio_request, token=self.queue.token))))
+        self.audio_request = None
+        self.stable_since = self.hold_deadline = None
+
+    def on_external_goal(self, msg):
+        if (self.continuous and self.queue.active and self._mission_token is not None
+                and stamp_key(msg.header.stamp) <= self._mission_token):
+            return  # Planner/controller also reject stale requests; keep task state in sync.
+        own = any(stamp_key(msg.header.stamp)==key and msg.pose==pose for key,pose in self.owned_goals)
+        if self.queue.active and not own:
+            self.stop_audio()
+            self.queue.cancel('single_goal')
+            self._mission_token = None
+            self.active_goal = None
+            self.message = '单目标接管，航点任务已结束'
+            self.publish()
+
+    def on_bridge(self, msg):
+        reason = msg.data.split()[1:2]
+        self.bridge_disabled = bool(reason and reason[0] in ('disabled', 'sdk_error', 'trial_limit'))
+        if self.queue.active and self.bridge_disabled:
+            self.cancel('bridge_disabled', '速度桥已停车，航点任务取消')
+
+    def on_controller(self, msg):
+        if self.queue.active and msg.data == 'terminal_drift':
+            self.cancel('terminal_drift', '终点姿态调整发生位移，任务已停车')
+        elif self.queue.active and msg.data == 'terminal_turn_unresponsive':
+            self.cancel('terminal_turn_unresponsive', '已到点但机器人未响应转向，任务已停车；请检查原厂步态')
+        elif self.queue.active and msg.data == 'terminal_turn_wrong_direction':
+            self.cancel('terminal_turn_wrong_direction', '终点转向偏离目标，任务已停车；请检查本机转向正负号')
+        elif self.queue.active and msg.data == 'terminal_settle_timeout':
+            self.cancel('terminal_settle_timeout', '到点后持续运动，无法确认站稳，任务已停车')
+        elif self.queue.active and msg.data == 'waypoint_heading_timeout':
+            self.cancel('waypoint_heading_timeout', '站点朝向未能在规定时间内对齐，任务已停车；请检查原厂步态与定位')
+        elif self.queue.active and self.queue.state == 'running':
+            labels = {'waiting_path': '等待新路径', 'stale_path': '路径更新超时，等待重规划',
+                      'waypoint_dwell': f'到站停车{self.cfg.get("mission", {}).get("waypoint_dwell_seconds", 5.):g}秒',
+                      'waiting_tf': '等待定位', 'waiting_odometry': '等待里程计速度',
+                      'blocked_obstacle': '前方被挡，等待局部绕行',
+                      'obstacle_cloud_stale': '等待雷达障碍数据',
+                      'obstacle_resume_hold': '确认障碍已离开',
+                      'path_end_unreached': '路径端点未到目标，等待有效路径',
+                      'following': '沿路径行走', 'turning_to_path': '调整行进方向',
+                      'correcting_goal_position': '低速修正终点位置',
+                      'braking_goal': '已到点，等待站稳',
+                      'aligning_goal_yaw': '对齐指定朝向',
+                      'settling_goal_yaw': '等待终点朝向稳定',
+                      'goal_height_mismatch': '等待实际高度与目标地面一致'}
+            if msg.data in labels:
+                self.message = f'航点 {self.queue.index+1}/{len(self.queue.route)}：{labels[msg.data]}'
+                self.publish()
+
+    def cancel(self, state, message):
+        self.stop_audio()
+        self.queue.cancel(state)
+        self._mission_token = None
+        self.active_goal = None
+        self.cancel_pub.publish(Empty())
+        self.message = message
+        self.publish()
+
+    def action(self, name, response):
+        started_here = False
+        try:
+            if name == 'start':
+                if self.queue.active:
+                    raise ValueError('任务已在执行')
+                if self.bridge_disabled:
+                    raise ValueError('速度桥已停用，请重新启动导航后执行')
+                # Validate TF before committing the task or publishing a goal.
+                self.tf.lookup_transform(self.frame, self.cfg['topics']['base_frame'], rclpy.time.Time())
+                if not self.continuous:
+                    for filename in {w.get('audio', '') for w in self.queue.draft} - {''}:
+                        audio_duration(filename)
+                        if time.monotonic()-self.audio_ready_time > 2.:
+                            raise ValueError('音频节点未就绪，请检查导航启动日志')
+                self.queue.replace([self.support(w) for w in self.queue.draft])
+                self.queue.start()
+                started_here = True
+                self.dispatch()
+            elif name == 'cancel':
+                self.cancel('cancelled', '任务取消，已请求停车')
+            elif name in ('clear', 'undo'):
+                self.queue.replace([] if name == 'clear' else self.queue.draft[:-1])
+                self.message = f'草稿 {len(self.queue.draft)} 个航点'
+            elif name == 'save':
+                if not self.filename():
+                    raise ValueError('没有设置 mission_file')
+                save_mission(self.filename(), self.queue.draft, self.frame)
+                self.message = f'已保存到 {self.filename()}'
+            elif name == 'load':
+                self.queue.replace([self.support(w) for w in read_mission(self.filename(), self.frame)])
+                self.message = '已载入草稿；点击开始才会执行'
+            response.success, response.message = True, self.message
+        except Exception as exc:
+            if started_here and self.queue.active:
+                self.cancel('start_error', '任务启动失败，已停车')
+            response.success, response.message = False, str(exc)
+            self.message = str(exc)
+        self.publish()
+        return response
+
+    def publish(self):
+        self.state_pub.publish(String(data=json.dumps(dict(
+            state=self.queue.state, active=self.queue.active, index=self.queue.index,
+            waypoints=self.queue.draft, message=self.message, file=self.filename(),
+            continuous=self.continuous,
+            waypoint_align_heading=self.cfg.get('mission', {}).get('waypoint_align_heading', True),
+            waypoint_yaw_tolerance=self.cfg.get('mission', {}).get('waypoint_yaw_tolerance', math.radians(10)),
+            waypoint_dwell_seconds=self.cfg.get('mission', {}).get('waypoint_dwell_seconds', 5.)), ensure_ascii=False)))
+        self.status_pub.publish(String(data=self.message))
+        arr = MarkerArray()
+        clear = Marker(); clear.action = Marker.DELETEALL; arr.markers.append(clear)
+        for i, w in enumerate(self.queue.draft):
+            m = Marker(); m.header.frame_id = self.frame; m.ns = 'waypoints'; m.id = i*3
+            m.type = Marker.SPHERE; m.action = Marker.ADD; m.pose.orientation.w = 1.
+            m.pose.position.x, m.pose.position.y, m.pose.position.z = w['position']
+            m.pose.position.z += .12
+            m.scale.x = m.scale.y = m.scale.z = .20
+            current = self.queue.active and i == self.queue.index
+            m.color.r, m.color.g, m.color.b, m.color.a = (1., .65, 0., 1.) if current else (.1, 1., .5, 1.)
+            arr.markers.append(m)
+            label = Marker(); label.header = m.header; label.ns = m.ns; label.id = i*3+1
+            label.type = Marker.TEXT_VIEW_FACING; label.pose = deepcopy(m.pose); label.pose.position.z += .18
+            label.scale.z = .25; label.color.r = label.color.g = label.color.b = label.color.a = 1.
+            label.text = str(i+1)+(' ♫' if w.get('audio') else ''); arr.markers.append(label)
+            if w['orientation'] is not None:
+                arrow = Marker(); arrow.header = m.header; arrow.ns = m.ns; arrow.id = i*3+2
+                arrow.type = Marker.ARROW; arrow.pose = deepcopy(m.pose)
+                q = arrow.pose.orientation; q.x, q.y, q.z, q.w = w['orientation']
+                arrow.scale.x, arrow.scale.y, arrow.scale.z = .7, .10, .15
+                arrow.color = deepcopy(m.color); arr.markers.append(arrow)
+        self.mark_pub.publish(arr)
+
+
+def main():
+    rclpy.init(); node = WaypointManager()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        pass
+    finally:
+        if rclpy.ok(): node.stop_audio()
+        node.destroy_node()
+        if rclpy.ok(): rclpy.shutdown()
