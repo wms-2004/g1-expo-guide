@@ -167,13 +167,15 @@ chmod 600 ~/.config/g1_tour/minimax.key
 
 Key 申请见 https://platform.minimax.cn 。详见 [导览与大模型说明.md](导览与大模型说明.md)。
 
-## 待办与已知问题
+## 部署前提
 
-- 原厂语音识别尚未确认可用，当前默认走 MiniMax ASR
-- 语音的回声消除与 VAD 已做软件测试，**实际距离、房间混响与多人同时说话的效果须现场验证**
-- 提速后的实机转身测试尚未完成
-- 仓库不含二进制依赖与场地地图，需按 `dependencies/README.md` 自行准备
+本系统已在 G1 实机验证可用（建图、3D 导航、航点讲解、大模型对话与语音交互）。
+部署到新机器时注意：
+
+- 仓库不含二进制依赖与场地地图，需按 [dependencies/README.md](dependencies/README.md) 自行准备
 - 语音功能需额外系统库：`bash src/g1_nav3d/tools/install_speech_dependencies.sh`
+- 换场地后需重新建图并重新选择航点，旧地图坐标不能直接沿用
+- 语音的回声消除效果与场地混响、游客距离相关，换场地后建议先现场试听确认
 
 ## 致谢
 
