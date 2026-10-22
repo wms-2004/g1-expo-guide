@@ -47,7 +47,7 @@
 | 文件 / 目录 | 是什么 | 用途 |
 |---|---|---|
 | ⭐ `~/桌面/导航/nav_ws_src_3dnav.tar.gz` (523 MB) | **原工作空间 + 3D 导航** | **上机用这个** |
-| `~/nav_ws/` | 上面那个的**已解压版** | 直接看/编/改 |
+| `~/nav_ws3d/` | 上面那个的**已解压版** | 直接看/编/改 |
 | `~/桌面/导航/g1_nav3d_src.tar.gz` (888 KB) | **独立 3D 导航包**(只有导航) | 单独看导航代码 / 放进别的工程 |
 | `~/g1_nav_ws/src/g1_nav3d/` | 我开发时的工作副本(内容同上) | 我在这改的, 与 tar 内容一致 |
 | `~/桌面/导航/nav_ws_src.tar.gz` (522 MB) | **你同事给的原始包, 只读、未动** | 对比/回退 |
@@ -57,7 +57,7 @@
 **交付工作空间结构**(解压 `nav_ws_src_3dnav.tar.gz` 之后):
 
 ```
-nav_ws/
+nav_ws3d/
 ├── HANDOFF.md                  ← 本文
 ├── README_3D导航.md             ← 简明版(改了什么/怎么用/怎么回退)
 └── src/
@@ -75,7 +75,7 @@ nav_ws/
 **验证没动过**(随时可跑):
 
 ```bash
-~/nav_ws/src/verify_untouched.sh
+~/nav_ws3d/src/verify_untouched.sh
 # 期望输出:
 #   FAST_LIO: 一致 ✓   FAST_LIO_LOCALIZATION: 一致 ✓   lidar_pkg: 一致 ✓
 #   g1_nav: 只有 launch/navigation.launch.py 不同 + 多一个 navigation_2d.launch.py.bak
@@ -291,7 +291,7 @@ footprint: [[0.30,0.30],[0.30,-0.30],[-0.30,-0.30],[-0.30,0.30]] + padding 0.05,
 
 ```bash
 source /opt/ros/humble/setup.bash
-source ~/nav_ws/install/setup.bash      # 编译后才有
+source ~/nav_ws3d/install/setup.bash      # 编译后才有
 ```
 
 ⚠️ **跑任何 Python 工具都要用系统 python, 并且关掉用户 site-packages**:
@@ -303,7 +303,7 @@ PYTHONNOUSERSITE=1 /usr/bin/python3 tools/xxx.py ...
 ### 6.1 编译
 
 ```bash
-cd ~/nav_ws
+cd ~/nav_ws3d
 colcon build --symlink-install                       # 机器人上(有 unitree_sdk2)整编
 # 笔记本上(缺 unitree_sdk2)只编导航链路:
 colcon build --symlink-install --packages-up-to g1_nav g1_nav3d
@@ -312,7 +312,7 @@ colcon build --symlink-install --packages-up-to g1_nav g1_nav3d
 ### 6.2 离线流程(不动机器人)
 
 ```bash
-cd ~/nav_ws/src/g1_nav3d
+cd ~/nav_ws3d/src/g1_nav3d
 
 # ① 建图(模板: 工厂/大空间, z 朝下的图; 参数按自己场地调)
 PYTHONNOUSERSITE=1 /usr/bin/python3 tools/build_map.py 你的地图.pcd \
@@ -690,11 +690,11 @@ controller:
 
 ```bash
 # 1) 包和文件都在
-ls ~/nav_ws/src                       # 期望: FAST_LIO FAST_LIO_LOCALIZATION g1_nav g1_nav3d lidar_pkg verify_untouched.sh
+ls ~/nav_ws3d/src                       # 期望: FAST_LIO FAST_LIO_LOCALIZATION g1_nav g1_nav3d lidar_pkg verify_untouched.sh
 # 2) 没动定位建图
-~/nav_ws/src/verify_untouched.sh       # 期望: 三个包"一致 ✓", g1_nav 只有导航入口不同(+.bak)
+~/nav_ws3d/src/verify_untouched.sh       # 期望: 三个包"一致 ✓", g1_nav 只有导航入口不同(+.bak)
 # 3) 能编
-cd ~/nav_ws && source /opt/ros/humble/setup.bash && colcon build --symlink-install
+cd ~/nav_ws3d && source /opt/ros/humble/setup.bash && colcon build --symlink-install
 # 4) 离线测试全绿
 cd src/g1_nav3d && for t in test_planner3d test_scenes3d test_layers3d test_io3d test_tools3d; do
   PYTHONNOUSERSITE=1 /usr/bin/python3 test/$t.py | tail -1; done

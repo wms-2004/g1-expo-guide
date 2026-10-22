@@ -25,6 +25,7 @@ from .obstacle_guard import braking_cap, swept_distances
 from .heading_alignment import HeadingAlignment, mission_yaws
 from .stationary import StationaryObserver
 from .traversal import GroundReference
+from .tour_contract import TourGate
 
 
 def _yaw_of(q):
@@ -57,6 +58,7 @@ class Controller3D(Node):
             from ament_index_python.packages import get_package_share_directory
             filename = filename.replace('package://g1_nav3d', get_package_share_directory('g1_nav3d'))
         self.cfg = load_config(filename)
+        self.tour_gate = TourGate(bool(self.cfg.get('tour', {}).get('enabled', False)))
         self.c, self.tp = self.cfg['controller'], self.cfg['topics']
         self.waypoint_dwell_seconds = float(self.cfg.get('mission', {}).get('waypoint_dwell_seconds', 5.))
         if not np.isfinite(self.waypoint_dwell_seconds) or self.waypoint_dwell_seconds < 0:
@@ -78,6 +80,7 @@ class Controller3D(Node):
         self._mission_yaws = self._mission_heading_index = None
         self._mission_reacquiring = False
         self._mission_station_command = None
+        self._bridge_recovering = False
         self._waypoint_policies = {}
         self._last_state = None
         self._smoothed_motion = None
@@ -97,6 +100,8 @@ class Controller3D(Node):
         self.state_pub = self.create_publisher(String, '/nav3d/controller_status', latch)
         self.completion_pub = self.create_publisher(PoseStamped, '/nav3d/goal_reached', 10)
         self.passage_pub = self.create_publisher(String, '/nav3d/waypoint_passed', 10)
+        self.tour_pub = self.create_publisher(String, '/nav3d/tour/navigation', 10)
+        self.create_subscription(String, '/nav3d/tour/control', self.on_tour_control, 10)
         self._replan_req = self.create_publisher(Bool, '/nav3d/replan_request', 1)
         self.create_subscription(PoseStamped, self.tp['goal_topic'], self.on_goal_request, 1)
         self.create_subscription(Path, '/nav3d/mission', self.on_mission, 10)
@@ -108,7 +113,9 @@ class Controller3D(Node):
         self.create_subscription(Odometry, '/nav/odom', self.on_velocity, sensor)
         self.create_subscription(Twist, '/nav/cmd_vel_smoothed', self.on_smoothed_motion, sensor)
         self.create_subscription(PointCloud2, '/nav/obstacles', self.on_obstacles, sensor)
+        self.create_subscription(String, '/nav/bridge_status', self.on_bridge, latch)
         self.create_timer(.05, self.tick)
+        self.create_timer(.1, self.publish_tour)
         self.get_logger().info('Pure Pursuit：完整路径跟踪；局部绕行仍由规划器处理')
 
     def on_goal_request(self, msg):
@@ -128,6 +135,8 @@ class Controller3D(Node):
         self.follower.reset()
         self.stationary.reset()
         self._goal_request = msg
+        if hasattr(self, 'tour_gate'):
+            self.tour_gate.reset(token)
         self.follower.set_mode(self._waypoint_policies.get(token, 'stop'))
         self._foot_offset = self._terrain_route = None
         self._last_state = None
@@ -254,6 +263,28 @@ class Controller3D(Node):
             if self._mission_points is None:
                 self.follower.set_mode(mode)
 
+    def on_bridge(self, msg):
+        reason = msg.data.split()[1:2]
+        self._bridge_recovering = reason == ['sdk_timeout_recovering']
+
+    def on_tour_control(self, msg):
+        if self._mission_points is None or self._goal_request is None:
+            return
+        try:
+            self.tour_gate.receive(json.loads(msg.data), self._mission_index, time.monotonic())
+        except (ValueError, TypeError, AttributeError):
+            return
+
+    def publish_tour(self):
+        active = (self._mission_points is not None and self._goal_request is not None
+                  and self.follower.phase not in ('done', 'fault'))
+        self.tour_pub.publish(String(data=json.dumps(dict(
+            stamp=_token(self._goal_request.header.stamp) if self._goal_request else 0,
+            enabled=self.tour_gate.enabled, active=active, index=self._mission_index,
+            arrived=active and self._mission_dwell_index == self._mission_index,
+            state=self._last_state, seq=self.tour_gate.seq,
+            dwell_remaining=max(0., (self._mission_dwell_until or 0.)-time.monotonic())))))
+
     def on_velocity(self, msg):
         v = msg.twist.twist
         self._velocity = np.array([v.linear.x, v.linear.y, v.angular.z])
@@ -292,6 +323,8 @@ class Controller3D(Node):
         self.follower.reset()
         self.stationary.reset()
         self._goal_request = self._foot_offset = self._terrain_route = None
+        if hasattr(self, 'tour_gate'):
+            self.tour_gate.reset(0)
         self.stop('cancelled')
 
     def pose(self):
@@ -451,6 +484,9 @@ class Controller3D(Node):
                 self._mission_dwell_until = now+self.waypoint_dwell_seconds
             if now < self._mission_dwell_until:
                 return True
+            gate = getattr(self, 'tour_gate', None)
+            if gate is not None and gate.enabled and gate.released != index:
+                return True
             if final:
                 # Both tolerances were met together before the fixed hold. Do
                 # not let the final follower reopen acceptance after body sway.
@@ -468,6 +504,15 @@ class Controller3D(Node):
         now = time.monotonic()
         if self.follower.phase in ('done', 'fault'):
             return self.stop('goal_reached' if self.follower.phase == 'done' else self.follower.fault_state)
+        if getattr(self, '_bridge_recovering', False):
+            # Pause heading progress/stall timers while the bridge probes ZERO.
+            # The active mission and current station remain unchanged.
+            return self.stop('sdk_timeout_recovering')
+        gate = getattr(self, 'tour_gate', None)
+        if self._mission_points is not None and gate is not None:
+            hold = gate.hold(now)
+            if hold:
+                return self.stop(hold)
         if self._mission_waiting:
             return self.stop('waiting_path')
         if self.follower.goal is None or self.follower.route is None:

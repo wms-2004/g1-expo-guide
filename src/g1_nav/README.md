@@ -98,7 +98,7 @@ ros2 launch g1_nav navigation.launch.py \
 ```bash
 source ~/nav_ws/localization_env.sh
 ros2 launch g1_nav bringup.launch.py \
-  pcd:=$WS_ROOT/src/FAST_LIO/PCD/scans.pcd \
+  pcd:=/home/unitree/nav_ws/src/FAST_LIO/PCD/scans.pcd \
   map:=/绝对路径/与PCD对齐的地图.yaml network_interface:=eth0 rviz:=true
 ```
 

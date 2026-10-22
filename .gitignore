@@ -6,25 +6,34 @@ __pycache__/
 *.pyc
 *.pyo
 
-# ---- 本机私有配置（含内网 IP、账号，绝不提交）----
+# ---- 密钥与本机私密配置（绝不提交）----
+# MiniMax API Key 只放这两处之一：环境变量 MINIMAX_API_KEY，或 600 权限的 key 文件
 .env
 .env.local
 *.env
 config/local_*.yaml
 config/*_local.yaml
+# 任何名字里带 key/token/secret 的文件都排除
+*key*
+*secret*
+*token*
+*credential*
+!.env.example
+!src/**/keys.py
+!src/**/keypoint*.yaml
 
 # ---- 运行时生成的个性化数据 ----
-# 航点文件记录了真实场地坐标与展品布置，公开会暴露实际场地布局
+# 航点文件记录真实场地坐标与展品布置，公开会暴露实际场地布局
 missions/waypoints.yaml
 missions/*.yaml
 !missions/example_waypoints.yaml
 # 本地生成的地图与点云
-maps/*.pgm
-maps/*.npz
-maps/*.pcd
-src/FAST_LIO/PCD/*.pcd
-src/FAST_LIO/PCD/*.bin
-src/FAST_LIO/PCD/*.yaml
+maps/
+*.pgm
+*.npz
+*.pcd
+*.bin
+src/FAST_LIO/PCD/
 # 备份与临时产物
 *.bak
 *.orig
@@ -32,10 +41,12 @@ src/FAST_LIO/PCD/*.yaml
 .deploy/
 review/
 
-# ---- 第三方二进制依赖（体积大，用 dependencies/README 说明获取方式）----
+# ---- 第三方二进制依赖（体积大，见 dependencies/README.md）----
 dependencies/wheels/
 dependencies/unitree_sdk2/
 dependencies/livox_sdk_arm64/
+# FAST_LIO 上游宣传素材（官方仓库已有）
+src/FAST_LIO/doc/
 
 # ---- 系统与编辑器 ----
 .DS_Store

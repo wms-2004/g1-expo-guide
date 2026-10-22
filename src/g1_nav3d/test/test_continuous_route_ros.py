@@ -29,7 +29,7 @@ def token(stamp):
 
 class MissionHarness:
     """Exercise ROS subscriptions and timers instead of calling callbacks."""
-    def __init__(self, tmp_path, monkeypatch, dwell_seconds=0., align_heading=False):
+    def __init__(self, tmp_path, monkeypatch, dwell_seconds=0., align_heading=False, tour_enabled=False, asr_backend='unitree', wake_enabled=False):
         import rclpy
         from geometry_msgs.msg import PoseStamped, TransformStamped, Twist
         from nav_msgs.msg import Odometry, Path
@@ -60,6 +60,9 @@ class MissionHarness:
         cfg['planner']['replan_period'] = .15
         cfg['mission']['waypoint_dwell_seconds'] = dwell_seconds
         cfg['mission']['waypoint_align_heading'] = align_heading
+        cfg['tour']['enabled'] = tour_enabled
+        cfg['tour']['asr_backend'] = asr_backend  # Default legacy fixture injects official text, no live microphone.
+        cfg['tour']['wake_word_enabled'] = wake_enabled
         cfg_file = tmp_path / 'config.yaml'
         cfg_file.write_text(yaml.safe_dump(cfg))
         self.full_plans = []
@@ -466,6 +469,52 @@ def test_cancel_during_heading_cannot_resume_or_start_old_dwell(tmp_path,monkeyp
         start=len(h.commands);h.yaw=1.;h.spin(.8)
         assert not h.manager.queue.active and not h.passed and not h.reached
         assert all(c.linear.x==c.angular.z==0. for c in h.commands[start:])
+    finally:
+        h.close()
+
+
+def test_sdk_recovery_holds_zero_preserves_station_and_pauses_heading_stall(tmp_path,monkeypatch):
+    h=MissionHarness(tmp_path,monkeypatch,dwell_seconds=.15,align_heading=True)
+    try:
+        from rclpy.qos import QoSProfile,DurabilityPolicy
+        bridge=h.io.create_publisher(h.String,'/nav/bridge_status',QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        h.velocity[:]=0.
+        request,_=h.start([[3.05,3.05,0.],[8.05,3.05,0.]],headings=[1.,-1.])
+        h.move([2.5,3.05],seconds=.1)
+        h.wait(lambda:h.states[-1]=='aligning_goal_yaw')
+        bridge.publish(h.String(data='live sdk_timeout_recovering fsm=501 mode=0 sdk_ret=3104'))
+        h.wait(lambda:h.states[-1]=='sdk_timeout_recovering')
+        first=len(h.commands)
+        h.spin(6.3)  # Longer than the normal heading stall timeout.
+        assert h.manager.queue.active and h.manager.queue.index==0 and not h.passed
+        assert h.controller._heading_controller.fault is None
+        assert all(c.linear.x==c.angular.z==0. for c in h.commands[first:])
+        assert len(h.missions)==1 and h.controller._goal_request.header.stamp==request.header.stamp
+        bridge.publish(h.String(data='live sdk_timeout_recovered fsm=501 mode=0 sdk_ret=0'))
+        h.wait(lambda:h.states[-1]=='aligning_goal_yaw')
+        h.yaw=1.;h.wait(lambda:h.manager.queue.index==1)
+        assert h.manager.queue.active and len(h.missions)==1 and len(h.passed)==1
+        bridge.publish(h.String(data='live sdk_error fsm=501 mode=0 sdk_ret=3104'))
+        h.wait(lambda:not h.manager.queue.active)
+        assert h.manager.queue.state=='bridge_disabled'
+    finally:
+        h.close()
+
+
+def test_cancel_during_sdk_recovery_cannot_resume_old_task(tmp_path,monkeypatch):
+    h=MissionHarness(tmp_path,monkeypatch,align_heading=True)
+    try:
+        from rclpy.qos import QoSProfile,DurabilityPolicy
+        bridge=h.io.create_publisher(h.String,'/nav/bridge_status',QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        h.start([[3.05,3.05,0.],[8.05,3.05,0.]],headings=[1.,-1.])
+        bridge.publish(h.String(data='live sdk_timeout_recovering fsm=501 mode=0 sdk_ret=3104'))
+        h.wait(lambda:h.states[-1]=='sdk_timeout_recovering')
+        assert h.action('cancel').success
+        first=len(h.commands)
+        bridge.publish(h.String(data='live sdk_timeout_recovered fsm=501 mode=0 sdk_ret=0'))
+        h.spin(.5)
+        assert not h.manager.queue.active and not h.passed and not h.reached
+        assert all(c.linear.x==c.angular.z==0. for c in h.commands[first:])
     finally:
         h.close()
 

@@ -49,7 +49,7 @@ def evaluate(spec, robot, cost):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=os.path.expanduser('~/maps/test_scenes'))
-    ap.add_argument('--img', default='$WS_ROOT/桌面/导航/g1_nav3d_demo/test_scenes')
+    ap.add_argument('--img', default='/home/yym/桌面/导航/g1_nav3d_demo/test_scenes')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     os.makedirs(a.img, exist_ok=True)

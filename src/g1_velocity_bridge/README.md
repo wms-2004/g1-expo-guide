@@ -28,7 +28,7 @@ SDK 负号对应原厂 IMU 和 FAST-LIO yaw 同时减小，正号对应同时增
 ## 已有导航保持运行时
 
 ```bash
-bash $WS_ROOT/start_nav_velocity_bridge.sh \
+bash /home/unitree/nav_ws/start_nav_velocity_bridge.sh \
   dry_run:=false prepare_walkrun_on_enable:=false
 ```
 
@@ -37,7 +37,7 @@ bash $WS_ROOT/start_nav_velocity_bridge.sh \
 现场机器人站稳、通道已确认、操作者能随时停车后，再明确启用：
 
 ```bash
-source $WS_ROOT/localization_env.sh
+source /home/unitree/nav_ws/localization_env.sh
 ros2 service call /nav/enable_motion std_srvs/srv/SetBool '{data: true}'
 ```
 
@@ -55,6 +55,10 @@ ros2 topic echo /nav/bridge_status
 ros2 topic echo /nav/hardware_cmd_vel
 ```
 
-`/nav/hardware_cmd_vel` 为限速后实际尝试发送的机体速度监视话题；在 dry run 中仅表示拟发送值。状态包含 live/dry_run、等待/禁用/超时原因、原厂 FSM 与上次 SDK 速度回执。API 拒绝会关闭桥；没有自动重试控制权切换。SDK返回3104表示调用未收到响应，不能据此断言原厂拒绝命令：仅在后续零速度命令得到成功回执时，允许一次短暂恢复。桥先阻止非零输出，重新查询FSM和模式，并要求新鲜的速度、健康数据和有效路径；这些条件全部恢复后才继续原任务。5秒内再次调用失败、零速度未获确认或其他错误仍关闭输出。失联时有限命令有效期兜底，不使用无限持续速度。
+`/nav/hardware_cmd_vel` 为限速后实际尝试发送的机体速度监视话题；在 dry run 中仅表示拟发送值。状态包含 live/dry_run、等待/禁用/超时原因、原厂 FSM 与上次 SDK 速度回执。没有自动重试控制权切换。
 
-源构建：`colcon build --packages-select g1_velocity_bridge`。复用 PC2 上已安装的 unitree_sdk2（默认查找 `$UNITREE_SDK2_ROOT`），可用 CMake 参数 `-DUNITREE_SDK2_ROOT=/路径` 指定同架构 SDK。孤立 ROS 域测试必须使用 `dry_run=true`；SDK 自身使用机器人 DDS 域 0，不能仅凭 ROS 域隔离推断硬件隔离。
+2026-10-19：SDK返回3104表示回执超时，进入最多10秒的 `sdk_timeout_recovering`，不立即取消任务。恢复期间只发零速，每隔至少0.5秒重试；连续3次零速成功且跨度至少1秒、重新查询的原厂FSM/模式有效、定位健康/路径/速度输入新鲜，才恢复。恢复当轮仍为零，并要求下一条新速度和新原始转角，不能重放故障前残留。控制器暂停转向无进展计时，任务节点保留当前站点并显示“SDK通信恢复中”。恢复成功后继续原任务，无需重新开始。
+
+零速也超时时可以继续零速探测，但10秒仍未满足条件、非3104错误、60秒内第四次超时事件会停用并取消任务。取消、手动禁用、新任务与旧路径的授权检查仍生效；显式重新启用只恢复待命，要求新任务，不能复活已取消任务。失联时有限指令有效期兜底，未加长SDK单次0.2秒RPC等待或0.5秒运动有效期。恢复逻辑经隔离软件测试验证，故障后的实机恢复行走尚未验证。
+
+源构建：`colcon build --packages-select g1_velocity_bridge`。复用 PC2 `/home/unitree/unitree_sdk2`，可用 CMake 参数 `-DUNITREE_SDK2_ROOT=/路径` 指定同架构 SDK。孤立 ROS 域测试必须使用 `dry_run=true`；SDK 自身使用机器人 DDS 域 0，不能仅凭 ROS 域隔离推断硬件隔离。

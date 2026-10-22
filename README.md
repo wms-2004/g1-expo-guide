@@ -27,7 +27,12 @@
 - **3D 地形导航** — 不只做平面导航：维护地面高度场，楼梯与坡道自动降速
   （平地 1 m/s、0.8 rad/s → 楼梯坡道 0.2 m/s、0.4 rad/s），
   并拒绝跨越"未观测支撑"的路径，避免把不可通行区域当成平地
-- **定点讲解** — 多航点任务，到站触发本地音频讲解；每站先原地对齐朝向再停留 5 秒
+- **定点讲解** — 多航点任务，到站对齐朝向后播报讲解；每站至少停留 5 秒且讲完才去下一站
+- **大模型导览** — 接入 MiniMax：讲解文字实时合成语音（TTS），
+  游客可语音提问打断讲解并对话；模型只能提出受校验的站点操作，
+  无法直接设置速度、切换 FSM 或执行系统命令
+- **语音交互** — MiniMax ASR 直接接收 G1 官方麦克风组播，唤醒词打断、
+  SpeexDSP 回声消除 + WebRTC VAD 检测近端人声；文字对话无需唤醒
 - **避障与安全保护** — 沿完整路径跟踪，遇障重规划；紧急防撞距离 0.4 m；
   高度异常、无路可走、定位失效、SDK 异常均触发停车
 - **速度桥** — C++ 实现的速度下发桥，做限速、FSM 状态校验、超时保护，
@@ -35,21 +40,28 @@
 
 ## 界面预览
 
-### RViz 导航界面
+### RViz 定位
 
-红/蓝点云为三维占据栅格与地面支撑，蓝格为可通行支撑面；
-绿色为规划路径。使用「航点方向」工具按住拖动可连续添加站点，
-松开即加入当前航点列表；「2D Goal Pose」则是单点导航，点完即走。
+点 **2D Pose Estimate** 拖出当前位置和朝向，等待点云对齐。
+若长时间看不到实时更新的绿色点云，大概率是位置点得不准或程序卡住，重启即可。
 
-![RViz 导航界面](docs/images/rviz_navigation.png)
+![RViz 定位](docs/images/rviz-localization.png)
+
+### 航点方向与单点导航
+
+红/蓝点云为三维占据栅格与地面支撑，蓝格为可通行支撑面，绿色为规划路径。
+「航点方向」按住拖动可连续添加站点，松开即加入航点列表；
+「2D Goal Pose」是单点导航，点完即走。
+
+![航点方向与单点导航](docs/images/rviz-waypoints-and-goal.png)
 
 ### 航点任务与讲解面板
 
-上表列出各航点的坐标与到站朝向，选中某站即可在下方编辑该站的讲解文本。
-留空表示沿用已有音频，两者都为空则保持 5 秒停留。
+上表列出各航点坐标与到站朝向，选中某站即可在下方编辑该站名称与讲解文字。
+讲解文字由 MiniMax 合成播报，留空则播放已导入的音频，两者都为空时保持 5 秒停留。
 设置完成后点「保存」，下次打开无需重新设置。
 
-![航点任务与讲解面板](docs/images/waypoint_panel.png)
+![航点任务与讲解面板](docs/images/waypoint-panel-guide.png)
 
 ## 系统组成
 
@@ -61,15 +73,19 @@ nav_ws/
 │   ├── lidar_pkg/                 # 雷达数据桥接
 │   ├── livox_ros_driver2/         # Livox MID360 驱动
 │   ├── g1_nav/                    # 二维导航入口
-│   ├── g1_nav3d/                  # ★ 3D 地形规划、航点任务、讲解音频、RViz 面板
+│   ├── g1_nav3d/                  # ★ 3D 地形规划、航点任务、大模型导览、ASR、RViz 面板
 │   ├── g1_nav3d_rviz/             # RViz 配置
 │   └── g1_velocity_bridge/        # ★ C++ 速度下发桥与安全保护
 ├── missions/                      # 航点任务文件（示例：example_waypoints.yaml）
+├── docs/images/                   # 使用说明配图
 ├── start_mapping.sh               # 建图入口
-├── start_navigation3d.sh          # 导航入口
+├── start_navigation3d.sh          # 导航入口（含导览与语音）
 ├── start_nav_velocity_bridge.sh   # 速度桥入口
 ├── stop_navigation.sh             # 停车
-└── deploy_g1.sh                   # 一键安装与编译
+├── deploy_g1.sh                   # 一键安装与编译
+├── 使用说明.md                     # 建图 / 导航 / 航点操作
+├── 导览与大模型说明.md              # MiniMax 讲解、对话、ASR 细节
+└── 部署说明.md                     # 部署步骤与版本差异
 ```
 
 ## 环境要求
@@ -95,19 +111,25 @@ cd ~/nav_ws
 bash deploy_g1.sh --check    # 先做环境自检
 bash deploy_g1.sh
 
-# 4. 建图（开始时静止，等 IMU 初始化后再走；结束 Ctrl+C，等待保存 PCD）
+# 4. 语音功能需要两个系统库（可选，只用文字对话可跳过）
+bash src/g1_nav3d/tools/install_speech_dependencies.sh
+
+# 5. 配 MiniMax key（可选，不配也能导航和放已存音频）
+export MINIMAX_API_KEY=你的key
+
+# 6. 建图（开始时静止，等 IMU 初始化后再走；结束 Ctrl+C，等待保存 PCD）
 bash start_mapping.sh
 
-# 5. 导航（自动启动雷达、定位、规划与速度桥）
+# 7. 导航（自动启动雷达、定位、规划与速度桥）
 bash start_navigation3d.sh
 
-# 6. 停车
+# 8. 停车
 bash stop_navigation.sh
 ```
 
 导航启动后，在 RViz 中先做 **2D Pose Estimate** 确认定位健康，再开始任务。
 
-详细操作见 [使用说明.md](使用说明.md) 与 [部署说明.md](部署说明.md)。
+详细操作见 [使用说明.md](使用说明.md)、[导览与大模型说明.md](导览与大模型说明.md) 与 [部署说明.md](部署说明.md)。
 
 ## 关于安全
 
@@ -120,15 +142,38 @@ bash stop_navigation.sh
 
 ## 隐私说明
 
-本仓库**不包含**任何 API Key、Token 或云服务凭据，系统完全离线运行，
-展品讲解使用本地音频文件。真实场地的航点坐标、点云地图与网络配置均已移除，
-替换为示例数据；相关文件已在 `.gitignore` 中排除。
+本仓库**不包含任何 API Key 或云服务凭据**。MiniMax 的 key 只从环境变量
+`MINIMAX_API_KEY` 或 `~/.config/g1_tour/minimax.key`（权限须为 600）读取，
+不写入源码、ROS 参数或航点文件；迁移源码不会带走 key。
+
+真实场地的航点坐标（含讲解原文）、点云地图与编译产物均已移除，
+相关文件已在 `.gitignore` 中排除，示例航点见
+[missions/example_waypoints.yaml](missions/example_waypoints.yaml)。
+
+## 配置大模型（可选）
+
+不配 MiniMax 也能跑：导航、建图、已导入音频的到站播放都正常，
+只是没有文字转语音和语音对话。
+
+```bash
+# 方式一：环境变量
+export MINIMAX_API_KEY=你的key
+
+# 方式二：key 文件（推荐）
+mkdir -p ~/.config/g1_tour && chmod 700 ~/.config/g1_tour
+echo 你的key > ~/.config/g1_tour/minimax.key
+chmod 600 ~/.config/g1_tour/minimax.key
+```
+
+Key 申请见 https://platform.minimax.cn 。详见 [导览与大模型说明.md](导览与大模型说明.md)。
 
 ## 待办与已知问题
 
-- 打包前定位曾出现 fitness 约 0.94、未过 0.95 门槛，**需现场重新定位确认恢复后使用**
+- 原厂语音识别尚未确认可用，当前默认走 MiniMax ASR
+- 语音的回声消除与 VAD 已做软件测试，**实际距离、房间混响与多人同时说话的效果须现场验证**
 - 提速后的实机转身测试尚未完成
 - 仓库不含二进制依赖与场地地图，需按 `dependencies/README.md` 自行准备
+- 语音功能需额外系统库：`bash src/g1_nav3d/tools/install_speech_dependencies.sh`
 
 ## 致谢
 
@@ -138,6 +183,7 @@ bash stop_navigation.sh
 - [Unitree SDK2](https://github.com/unitreerobotics/unitree_sdk2)
 - [Nav2](https://github.com/ros-navigation/navigation2) — ROS 2 导航栈
 - [jie_3d_nav](https://gitee.com/s-robot/jie_3d_nav)
+- [MiniMax](https://platform.minimax.cn) — 大模型对话与语音合成/识别
 
 ## License
 

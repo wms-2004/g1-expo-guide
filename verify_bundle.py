@@ -29,3 +29,16 @@ for name in ['lib/aarch64/libunitree_sdk2.a', 'thirdparty/lib/aarch64/libddsc.so
     assert (root / 'dependencies/unitree_sdk2' / name).is_file(), name
 assert (root / 'dependencies/livox_sdk_arm64/lib/liblivox_lidar_sdk_shared.so').is_file()
 print(f'PASS: {len(manifest)} files; 8 ROS packages; Python/Bash syntax; ARM64 SDK files.')
+
+# Current tour and illustrated guide assets; still no ROS or SDK initialization.
+import yaml
+config = yaml.safe_load((root/'src/g1_nav3d/config/nav3d_g1.yaml').read_text())['tour']
+assert config['tts_gain'] == 1.5
+assert config['wake_word_enabled'] is True
+assert set(config['wake_words']) == {'你好eric', '你好埃里克', '埃里克', 'eric'}
+mission = yaml.safe_load((root/'missions/waypoints.yaml').read_text())
+assert len(mission['waypoints']) == 5
+for image in ['rviz-localization.png', 'rviz-waypoints-and-goal.png', 'waypoint-panel-guide.png']:
+    assert (root/'docs/images'/image).is_file(), image
+assert 'libspeexdsp1 libwebrtc-audio-processing1' in (root/'deploy_g1.sh').read_text()
+print('PASS: 5 saved stations; wake phrases; speech gain; 3 guide images; speech dependency install steps.')

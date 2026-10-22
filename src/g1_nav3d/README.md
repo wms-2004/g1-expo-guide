@@ -323,16 +323,16 @@ ros2 run rviz2 rviz2 -d $(ros2 pkg prefix g1_nav3d)/share/g1_nav3d/rviz/octomap_
 
 ```bash
 # ① 统一导航：自动启动定位、规划、速度桥和航点面板
-bash $WS_ROOT/start_navigation3d.sh
+bash /home/unitree/nav_ws/start_navigation3d.sh
 # RViz “航点方向”按住选位置、拖出方向、松开加入；Publish Point 只添加位置。
 # 面板可修改朝向、排序、保存/载入，并为每点选择/更换/清除音频（WAV、MP3 等）。
 # 点击“开始执行”才会顺序导航；“取消并停车”结束任务。
 # 每点停车；填写朝向则先对齐，站稳后用 G1 机身扬声器播放，放完再进入下一点。
 # 音频自动转为 16kHz 单声道 WAV 并保存在 ~/nav_ws/audio，独立文件不会在排序时串点。
 # 默认保存 ~/nav_ws/missions/waypoints.yaml，载入只恢复草稿。
-# 保存格式可带 audio: $WS_ROOT/audio/xxx.wav；旧的坐标数组格式仍可载入。
+# 保存格式可带 audio: /home/unitree/nav_ws/audio/xxx.wav；旧的坐标数组格式仍可载入。
 # 指定任务文件：
-bash $WS_ROOT/start_navigation3d.sh mission_file:=$HOME/maps/course_mission.yaml
+bash /home/unitree/nav_ws/start_navigation3d.sh mission_file:=$HOME/maps/course_mission.yaml
 # mission.yaml 长这样:
 #   waypoints: [[16,0,0.05],[42,0,0.05],[94,0,0.15],[172,0,0.15]]
 #   blocked_zones: [{center: [120,0,0.5], size: [1,1,1]}]     # 禁行

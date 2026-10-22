@@ -2,7 +2,7 @@
 
 2026-10-07：将原始 ICP 地图和导航内部找平坐标的变换写入地图元数据，并保存局部地面高度。FAST-LIO、ICP、原始 PCD 与速度安全链沿用现有实现。
 
-当前统一入口输出：`$WS_ROOT/maps/scans_static_terrain3d.yaml`（导航）与 `scans_static_terrain2d.yaml`（二维查看）。地图的 NPZ 保存 `ground_height`；没有可信地面观测的列为 NaN。局部地面图格式为 v3，旧读取器会明确拒绝；现有 v1/v2 地图仍可读取。NPZ 直接加载时也读取同名 YAML，避免丢失找平变换。局部地面约束不支持导出为 `.bt`，防止转换时静默丢失未知支撑约束。
+当前统一入口输出：`/home/unitree/nav_ws/maps/scans_static_terrain3d.yaml`（导航）与 `scans_static_terrain2d.yaml`（二维查看）。地图的 NPZ 保存 `ground_height`；没有可信地面观测的列为 NaN。局部地面图格式为 v3，旧读取器会明确拒绝；现有 v1/v2 地图仍可读取。NPZ 直接加载时也读取同名 YAML，避免丢失找平变换。局部地面约束不支持导出为 `.bt`，防止转换时静默丢失未知支撑约束。
 
 局部方法在 0.9 米分区中拟合连续坡面和多个独立踏面高度峰，至少 8 个观测点，检查水平分布、坡度与残差；只接受有平面内点的栅格列，不混合各踏面高度。还对最长边不超过 0.35 米、坡度及高差一致的观测三角形内部补采样缝隙；只补小范围。封闭的小洞限制为：最远离已观测地面 0.15 米，周围高差不超过 0.10 米。原占据体素保留；支撑板铺在已识别地面以下，厚度 0.20 米。未知、大洞、边缘与上下台阶之间不补地板。
 
@@ -16,14 +16,14 @@
 
 ```bash
 source /opt/ros/humble/setup.bash
-python3 $WS_ROOT/src/g1_nav3d/tools/build_map.py \
-  $WS_ROOT/src/FAST_LIO/PCD/scans.pcd \
-  --input-transform $WS_ROOT/src/FAST_LIO/PCD/scans_level_T.yaml \
-  --out $WS_ROOT/maps/scans_terrain3d \
+python3 /home/unitree/nav_ws/src/g1_nav3d/tools/build_map.py \
+  /home/unitree/nav_ws/src/FAST_LIO/PCD/scans.pcd \
+  --input-transform /home/unitree/nav_ws/src/FAST_LIO/PCD/scans_level_T.yaml \
+  --out /home/unitree/nav_ws/maps/scans_terrain3d \
   --res 0.1 --z-min -1.2 --z-max 3.0 \
   --local-ground --ground-cell 0.6 --ground-search -1.0 1.2 \
   --ground-max-gap 0.15 --floor-thickness 0.2 \
-  --terrain-2d $WS_ROOT/maps/scans_terrain2d
+  --terrain-2d /home/unitree/nav_ws/maps/scans_terrain2d
 ```
 
 二维图使用相对局部地面高度 0.20～1.80 米判障碍。原始点云的地面厚度、重影仍可能影响判障碍；本次没有删除这些原始观测。大块缺观测区域需要补扫或检查原始建图数据。二维 YAML 的坐标在 `map_level`，不可将其当作原始 `map` 直接叠加。
@@ -31,7 +31,7 @@ python3 $WS_ROOT/src/g1_nav3d/tools/build_map.py \
 ## 查看
 
 ```bash
-bash $WS_ROOT/start_terrain_view.sh
+bash /home/unitree/nav_ws/start_terrain_view.sh
 ```
 
 查看器发布：红色 `/voxels/occupied` 占据、绿色 `/voxels/traversable` 可通行、蓝色 `/voxels/ground` 已识别地面、`/terrain/map` 二维局部高度投影。
@@ -45,7 +45,7 @@ bash $WS_ROOT/start_terrain_view.sh
 运行统一入口：
 
 ```bash
-bash $WS_ROOT/start_navigation3d.sh rviz:=true
+bash /home/unitree/nav_ws/start_navigation3d.sh rviz:=true
 ```
 
 入口自动启动 FAST-LIO 与 ICP 定位；若已经存在 `/global_localization` 则复用现有定位，若 `/cloud` 没有发布者则启动雷达桥接。可以显式传入 `start_localization:=false` 或 `start_lidar_bridge:=false`。内部两个 launch 的参数分别作用于自己的作用域，PCD 的 `map` 参数不会覆盖导航栅格路径。
@@ -62,11 +62,11 @@ PC2 的 NoMachine 虚拟屏幕（`:100*`）自动使用现有 `/usr/NX/scripts/v
 
 新入口默认输出 `/cmd_vel_preview`。导航仍使用原速度平滑与速度闸门；实际运动出口可显式指定 `cmd_vel_topic:=/cmd_vel`。本次验证包括 PC2 离线地图、隔离 ROS 消息链路及真实入口启动，不代表已验证 G1 的步态、台阶能力或实机行走。
 
-备份位于 `$WS_ROOT/deploy/ground_fix_20261007_30uj6A/`。原查看地图位于 `$WS_ROOT/review/out/scans_level_vox.yaml`。
+备份位于 `/home/unitree/nav_ws/deploy/ground_fix_20261007_30uj6A/`。原查看地图位于 `/home/unitree/nav3d_review/out/scans_level_vox.yaml`。
 
-RViz/统一入口修改前的备份：`$WS_ROOT/deploy/rviz_tools_20261007_EZFtbt/before.tar.gz`。
+RViz/统一入口修改前的备份：`/home/unitree/nav_ws/deploy/rviz_tools_20261007_EZFtbt/before.tar.gz`。
 
-性能优化前的备份：`$WS_ROOT/deploy/rviz_performance_20261007_2Mj9nr/before.tar.gz`。启动脚本使用文件锁并检测已有规划器，重复执行会提示并退出，避免重复导航节点。
+性能优化前的备份：`/home/unitree/nav_ws/deploy/rviz_performance_20261007_2Mj9nr/before.tar.gz`。启动脚本使用文件锁并检测已有规划器，重复执行会提示并退出，避免重复导航节点。
 
 2026-10-10 更新：支撑面保留测量高度；脚面体素选其上方格心，避免 15 cm 踏面量化后与下一阶误碰撞。地图算法版本 4，统一入口检测旧缓存并从原始静态 PCD 自动重建。地面坡度上限仍为 0.35（约 19.3°），此值是软件提取门槛，不是原厂步态能力认证。
 

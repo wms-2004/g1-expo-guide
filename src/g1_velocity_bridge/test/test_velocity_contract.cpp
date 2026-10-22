@@ -73,12 +73,23 @@ int main() {
     assert(g1_bridge::controller_phase(state)==0);
   for(const auto &state:{"waypoint_dwell","braking_goal","settling_goal_yaw","blocked_obstacle","stale_path", "waiting_path","waiting_tf","goal_height_mismatch","goal_reached","cancelled","terminal_turn_unresponsive","unknown"})
     assert(g1_bridge::controller_phase(state)==2);
-  g1_bridge::SdkFault faults;
-  assert(faults.recoverable(3104,0,10.));
-  assert(!faults.recoverable(3104,0,11.)); // Repeated response loss is fatal.
-  assert(faults.recoverable(3104,0,17.));
-  assert(!faults.recoverable(3104,3104,23.)); // ZERO was not acknowledged.
-  assert(!faults.recoverable(7301,0,30.)); // Real rejection is never retried.
+  g1_bridge::SdkRecovery faults;
+  assert(faults.begin(3104,10.));
+  assert(faults.record_zero(3104,10.1)); // Even ZERO may initially time out.
+  assert(!faults.ready(10.1,true,true));
+  assert(!faults.probe_due(10.5)&&faults.probe_due(10.6));
+  assert(faults.record_zero(0,10.6));
+  assert(faults.record_zero(0,11.1));
+  assert(!faults.ready(11.1,true,true));
+  assert(faults.record_zero(0,11.6));
+  assert(!faults.ready(11.6,false,true)&&!faults.ready(11.6,true,false));
+  assert(faults.ready(11.6,true,true));faults.complete();
+  assert(!faults.active()&&!faults.failed());
+  assert(faults.begin(3104,12.));faults.complete();
+  assert(faults.begin(3104,14.));faults.complete();
+  assert(!faults.begin(3104,15.)&&faults.failed()); // Fourth event in a minute fails.
+  g1_bridge::SdkRecovery fatal;
+  assert(!fatal.begin(7301,10.)&&fatal.failed()); // Real rejection never retried.
   Contract recovering;ready(recovering,50.);
   recovering.ready_after=50.1;
   assert(recovering.sample(50.1,false).reason=="native_not_ready");

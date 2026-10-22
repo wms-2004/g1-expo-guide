@@ -244,7 +244,7 @@ def render(vmap, info, h, xs, ys, out_dir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=os.path.expanduser('~/maps/course_200m'))
-    ap.add_argument('--img', default='$WS_ROOT/桌面/导航/g1_nav3d_demo/course')
+    ap.add_argument('--img', default='/home/yym/桌面/导航/g1_nav3d_demo/course')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     vmap, info, h, xs, ys = build()

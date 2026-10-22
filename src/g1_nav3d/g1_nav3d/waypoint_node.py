@@ -44,6 +44,9 @@ class WaypointManager(Node):
         self.cfg = load_config(config)
         self.continuous = bool(self.cfg.get('mission', {}).get('continuous', True))
         self._mission_token = None
+        self.route_ids = []
+        self.skipped_ids = set()
+        self._tour_requests = deque(maxlen=200)
         self.stationary = StationaryObserver(speed_limit=self.cfg['controller']['terminal_settle_speed'],
                                              yaw_rate_limit=self.cfg['controller']['terminal_yaw_settle_speed'])
         self.frame = self.cfg['topics']['map_frame']
@@ -77,6 +80,7 @@ class WaypointManager(Node):
         # do not replay an old task on startup or subscribe twice to one draft.
         self.create_subscription(Path, '/nav3d/waypoints', self.on_path, 10)
         self.create_subscription(String, '/nav3d/waypoint_draft', self.on_draft, 10)
+        self.create_subscription(String, '/nav3d/tour/command', self.on_tour_command, 10)
         self.create_subscription(String, '/nav3d/audio/status', self.on_audio,
                                  QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_subscription(Odometry, '/nav/odom', self.on_velocity, qos_profile_sensor_data)
@@ -114,8 +118,10 @@ class WaypointManager(Node):
             raise ValueError('航点没有已验证地面支撑，请选在可通行地面上')
         level[2] = height
         position = (level-self.ground.level[:3, 3]) @ self.ground.level[:3, :3]
-        return dict(position=position.tolist(), orientation=waypoint['orientation'],
-                    audio=waypoint.get('audio', ''))
+        result = deepcopy(waypoint)
+        result.update(position=position.tolist(), orientation=waypoint['orientation'],
+                      audio=waypoint.get('audio', ''))
+        return result
 
     def convert(self, point, frame, orientation=None):
         point = np.asarray(point, float)
@@ -230,6 +236,41 @@ class WaypointManager(Node):
         dwell = self.cfg.get('mission', {}).get('waypoint_dwell_seconds', 5.)
         self.message = f'前往航点 1/{len(self.queue.route)}；每站停车{dwell:g}秒后继续'
         self.publish()
+
+    def on_tour_command(self, msg):
+        """Explicit route edits get a fresh atomic mission; old receipts cannot act."""
+        try:
+            data = json.loads(msg.data)
+            if (not self.continuous or not self.queue.active
+                    or data.get('stamp') != self._mission_token
+                    or not isinstance(data.get('id'), str) or not data['id']
+                    or data['id'] in self._tour_requests):
+                return
+            action = data['action']
+            if action not in ('next', 'skip'):
+                return
+            self._tour_requests.append(data['id'])
+            if action == 'skip':
+                target = data.get('target')
+                if type(target) is not int or target not in self.route_ids[self.queue.index:]:
+                    raise ValueError('只能跳过当前任务尚未完成的站点')
+                self.skipped_ids.add(target)
+                if target != self.route_ids[self.queue.index]:
+                    self.message = f'已标记跳过站点 {target+1}'
+                    self.publish()
+                    return
+            remaining = [(i, w) for i, w in zip(self.route_ids, self.queue.route)][self.queue.index+1:]
+            remaining = [(i, w) for i, w in remaining if i not in self.skipped_ids]
+            if not remaining:
+                self.cancel('completed', '导览已结束，保持停车')
+                return
+            self.route_ids = [i for i, _ in remaining]
+            self.queue.route = [deepcopy(w) for _, w in remaining]
+            self.queue.index, self.queue.token, self.queue.state = 0, None, 'running'
+            self.dispatch_mission()
+        except (ValueError, TypeError, KeyError) as exc:
+            self.message = str(exc)
+            self.publish()
 
     def on_passed(self, msg):
         if not self.continuous or not self.queue.active or self._mission_token is None:
@@ -405,6 +446,9 @@ class WaypointManager(Node):
         self.bridge_disabled = bool(reason and reason[0] in ('disabled', 'sdk_error', 'trial_limit'))
         if self.queue.active and self.bridge_disabled:
             self.cancel('bridge_disabled', '速度桥已停车，航点任务取消')
+        elif self.queue.active and reason == ['sdk_timeout_recovering']:
+            self.message = f'航点 {self.queue.index+1}/{len(self.queue.route)}：SDK通信超时，保持零速并自动恢复中'
+            self.publish()
 
     def on_controller(self, msg):
         if self.queue.active and msg.data == 'terminal_drift':
@@ -419,6 +463,9 @@ class WaypointManager(Node):
             self.cancel('waypoint_heading_timeout', '站点朝向未能在规定时间内对齐，任务已停车；请检查原厂步态与定位')
         elif self.queue.active and self.queue.state == 'running':
             labels = {'waiting_path': '等待新路径', 'stale_path': '路径更新超时，等待重规划',
+                      'tour_connection_lost': '导览节点未连接，保持停车',
+                      'tour_conversation': '对话已暂停行走，说“继续”恢复导览',
+                      'sdk_timeout_recovering': 'SDK通信恢复中，保持零速并保留任务',
                       'waypoint_dwell': f'到站停车{self.cfg.get("mission", {}).get("waypoint_dwell_seconds", 5.):g}秒',
                       'waiting_tf': '等待定位', 'waiting_odometry': '等待里程计速度',
                       'blocked_obstacle': '前方被挡，等待局部绕行',
@@ -461,6 +508,8 @@ class WaypointManager(Node):
                             raise ValueError('音频节点未就绪，请检查导航启动日志')
                 self.queue.replace([self.support(w) for w in self.queue.draft])
                 self.queue.start()
+                self.route_ids = list(range(len(self.queue.route)))
+                self.skipped_ids.clear()
                 started_here = True
                 self.dispatch()
             elif name == 'cancel':
@@ -490,6 +539,9 @@ class WaypointManager(Node):
             state=self.queue.state, active=self.queue.active, index=self.queue.index,
             waypoints=self.queue.draft, message=self.message, file=self.filename(),
             continuous=self.continuous,
+            token=self._mission_token, route=self.queue.route,
+            route_ids=self.route_ids, skipped_ids=sorted(self.skipped_ids),
+            tour_enabled=self.cfg.get('tour', {}).get('enabled', False),
             waypoint_align_heading=self.cfg.get('mission', {}).get('waypoint_align_heading', True),
             waypoint_yaw_tolerance=self.cfg.get('mission', {}).get('waypoint_yaw_tolerance', math.radians(10)),
             waypoint_dwell_seconds=self.cfg.get('mission', {}).get('waypoint_dwell_seconds', 5.)), ensure_ascii=False)))

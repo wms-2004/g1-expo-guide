@@ -34,7 +34,15 @@ def validate_waypoints(values):
             q = (q / np.linalg.norm(q)).tolist()
         if not isinstance(audio, str) or '\x00' in audio or len(audio) > 4096:
             raise ValueError('音频文件路径无效')
-        result.append(dict(position=p.tolist(), orientation=q, audio=audio.strip()))
+        item = dict(position=p.tolist(), orientation=q, audio=audio.strip())
+        for field, limit in (('name', 80), ('narration', 9000)):
+            text = value.get(field, '') if isinstance(value, dict) else ''
+            if not isinstance(text, str) or '\x00' in text or len(text) > limit:
+                raise ValueError(f'{field} 必须为不超过 {limit} 字的文本')
+            # Keep old mission serialization compatible when fields are absent.
+            if text.strip():
+                item[field] = text.strip()
+        result.append(item)
     return result
 
 

@@ -98,7 +98,7 @@ The bounds come from the loaded PCD, so higher mapped platforms remain usable.
 
 For the G1 MID360 configuration, FAST-LIO initializes its world orientation with `mapping.initial_world_roll: pi` and rotates estimated gravity by the same matrix. Thus new world clouds, odometry and saved PCD are consistently upright; IMU/LiDAR relative extrinsics are unchanged. This is a proper 180-degree X rotation: x stays unchanged, y and z change sign. Do not negate z alone (that would mirror the map).
 
-Existing binary PCD can be converted with `scripts/rotate_pcd_upright.py INPUT OUTPUT`; all fields are preserved and normals/viewpoint are rotated. The tool refuses an existing destination. Convert an original map once only. On PC2 the active scans.pcd has already been converted; its original is in `$WS_ROOT_backup_upright_20260907/scans_inverted_original.pcd`.
+Existing binary PCD can be converted with `scripts/rotate_pcd_upright.py INPUT OUTPUT`; all fields are preserved and normals/viewpoint are rotated. The tool refuses an existing destination. Convert an original map once only. On PC2 the active scans.pcd has already been converted; its original is in `/home/unitree/nav_ws_backup_upright_20260907/scans_inverted_original.pcd`.
 
 The MID360 localization YAML enables `initial_pose_is_planar`, with `initial_roll: pi`, `initial_pitch: 0`, `initial_z: 0`. RViz's top-down view provides XY and yaw; the node supplies the sensor body's inverted roll and its height in the map coordinate system. initial_z=0 assumes the current IMU is at the height used when recording the map's origin, not at floor height. For stairs/different heights change `initial_z` in the YAML and restart. For a full 6-DoF pose bypass the planar adapter by remapping the CLI tool:
 

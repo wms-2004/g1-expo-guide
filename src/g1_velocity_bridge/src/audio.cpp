@@ -25,6 +25,7 @@ class AudioBridge : public rclcpp::Node {
     dry_ = declare_parameter("dry_run", true);
     network_ = declare_parameter("network_interface", std::string("eth0"));
     publisher_ = create_publisher<std_msgs::msg::String>("/nav3d/audio/status", rclcpp::QoS(10).transient_local());
+    reference_ = create_publisher<std_msgs::msg::String>("/nav3d/audio/reference", 30);
     subscriber_ = create_subscription<std_msgs::msg::String>("/nav3d/audio/request", 10,
       [this](const std_msgs::msg::String::SharedPtr msg) { request(msg->data); });
     timer_ = create_wall_timer(500ms, [this] { emit("ready", "", 0); });
@@ -82,6 +83,13 @@ class AudioBridge : public rclcpp::Node {
   void stop_speaker() {
     if (client_) { try { client_->PlayStop("g1_nav_waypoints"); } catch (...) {} }
   }
+  void reference(const Job& job, size_t offset, size_t count, Clock::time_point start) {
+    std_msgs::msg::String msg;
+    msg.data = Json{{"request_id", job.id}, {"file", job.file},
+      {"sample_offset", offset/2}, {"sample_count", count/2},
+      {"start_ns", std::chrono::duration_cast<std::chrono::nanoseconds>(start.time_since_epoch()).count()}}.dump();
+    reference_->publish(msg);
+  }
   void play(const Job& job) {
     const auto wav = g1_velocity_bridge::read_audio_wave(job.file);
     if (cancelled(job)) { emit("stopped", job.id, job.token); return; }
@@ -99,17 +107,21 @@ class AudioBridge : public rclcpp::Node {
     emit("playing", job.id, job.token, "", wav.duration());
     auto end = Clock::now();
     if (dry_) {
+      reference(job, 0, wav.pcm.size(), end);
       end += std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(wav.duration()));
     } else {
-      // Keep at most one second prebuffered; an API return only acknowledges
+      // Keep a bounded PCM buffer; an API return only acknowledges
       // receipt. Completion waits for all sample durations and a drain margin.
       for (size_t offset = 0; offset < wav.pcm.size();) {
         if (cancelled(job)) break;
         const auto count = std::min<size_t>(64000, wav.pcm.size()-offset);
         std::vector<uint8_t> chunk(wav.pcm.begin()+offset, wav.pcm.begin()+offset+count);
+        const auto start = std::max(end, Clock::now());
+        // Send reference before the RPC so microphone frames cannot overtake it.
+        reference(job, offset, count, start);
         const auto ret = client_->PlayStream("g1_nav_waypoints", job.id, chunk);
         if (ret != 0) throw std::runtime_error("G1 audio SDK returned " + std::to_string(ret));
-        end = std::max(end, Clock::now()) + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(count)/32000.));
+        end = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(count)/32000.));
         offset += count;
         if (offset < wav.pcm.size() && !wait_until(job, end-1s)) break;
       }
@@ -140,6 +152,7 @@ class AudioBridge : public rclcpp::Node {
   std::thread worker_;
   std::unique_ptr<unitree::robot::g1::AudioClient> client_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr reference_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr subscriber_;
   rclcpp::TimerBase::SharedPtr timer_;
 };

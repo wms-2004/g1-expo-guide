@@ -7,7 +7,7 @@
 雷达按工作区《使用说明.md》启动，然后：
 
 ```bash
-source $WS_ROOT/localization_env.sh
+source /home/unitree/nav_ws/localization_env.sh
 ros2 launch fast_lio mapping_mid360.launch.py rviz:=true static_map:=true
 ros2 topic echo /static_map/status --once  # 另一个终端
 ```
@@ -50,7 +50,7 @@ ros2 launch fast_lio mapping_mid360.launch.py rviz:=true static_map:=false
 
 ```bash
 source /opt/ros/humble/setup.bash
-cd $WS_ROOT
+cd /home/unitree/nav_ws
 colcon build --packages-select fast_lio --executor sequential \
   --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
   -DPython3_EXECUTABLE=/usr/bin/python3 -DPYTHON_EXECUTABLE=/usr/bin/python3

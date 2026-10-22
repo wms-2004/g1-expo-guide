@@ -41,6 +41,18 @@ if(BUILD_TESTING)
   target_include_directories(test_velocity_contract PRIVATE include)
   target_compile_options(test_velocity_contract PRIVATE -UNDEBUG)
   add_test(NAME velocity_contract COMMAND test_velocity_contract)
+  add_executable(test_sdk_recovery test/test_sdk_recovery.cpp)
+  target_include_directories(test_sdk_recovery PRIVATE include)
+  target_compile_options(test_sdk_recovery PRIVATE -UNDEBUG)
+  add_test(NAME sdk_recovery COMMAND test_sdk_recovery)
+  # Same worker/callbacks as production, with a fake SDK that has no robot DDS.
+  # Never installed; running it also requires an isolated localhost ROS domain.
+  add_executable(nav_velocity_bridge_fault_test src/bridge.cpp)
+  target_compile_definitions(nav_velocity_bridge_fault_test PRIVATE G1_BRIDGE_FAULT_TEST)
+  target_include_directories(nav_velocity_bridge_fault_test PRIVATE include test)
+  ament_target_dependencies(nav_velocity_bridge_fault_test rclcpp geometry_msgs nav_msgs
+    std_msgs std_srvs tf2_ros tf2_geometry_msgs)
+  target_link_libraries(nav_velocity_bridge_fault_test Threads::Threads)
   add_executable(test_audio_contract test/test_audio_contract.cpp)
   target_include_directories(test_audio_contract PRIVATE include)
   target_compile_options(test_audio_contract PRIVATE -UNDEBUG)

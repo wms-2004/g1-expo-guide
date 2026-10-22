@@ -35,6 +35,7 @@ sudo apt-get install -y build-essential cmake pkg-config rsync \
   python3-numpy python3-scipy python3-yaml python3-pil python3-opencv python3-tk \
   python3-pandas python3-matplotlib python3-sklearn python3-ipywidgets python3-nbformat \
   libeigen3-dev libpcl-dev nlohmann-json3-dev qtbase5-dev ffmpeg \
+  libspeexdsp1 libwebrtc-audio-processing1 \
   ros-humble-rviz2 ros-humble-ament-cmake-python \
   ros-humble-rosidl-default-generators ros-humble-pcl-conversions \
   ros-humble-pcl-ros ros-humble-rclcpp-components \
@@ -59,7 +60,7 @@ source /opt/ros/humble/setup.bash
 export PYTHONNOUSERSITE=1
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 # Colcon uses system Python. Runtime localization uses the venv via env shebang.
-/usr/bin/colcon build --symlink-install --executor sequential \
+/usr/bin/colcon build --base-paths src --symlink-install --executor sequential \
   --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
   -DPython3_EXECUTABLE=/usr/bin/python3 -DPYTHON_EXECUTABLE=/usr/bin/python3 \
   -Dunitree_sdk2_DIR="$sdk_prefix/lib/cmake/unitree_sdk2" \

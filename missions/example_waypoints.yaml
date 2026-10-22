@@ -17,9 +17,12 @@ waypoints:
   - 0.0
   - 0.0
   - 1.0
-  # 到站后播放的音频文件路径（本地文件，非网络地址）；留空则不播放
-  audio: ''
-- position:
+  # 站点名称，可留空
+  name: ''
+  # 到站后播报的讲解文字，留空则不播报
+  narration: ''
+  # 已导入的本地音频文件路径；留空且 narration 为空时保持 5 秒停留
+  audio: ''- position:
   - 3.0
   - 4.0
   - 0.0
@@ -28,6 +31,8 @@ waypoints:
   - 0.0
   - 0.0
   - 1.0
+  name: ''
+  narration: ''
   audio: ''
 - position:
   - 6.0
@@ -38,4 +43,6 @@ waypoints:
   - 0.0
   - 0.7071068
   - 0.7071068
+  name: ''
+  narration: ''
   audio: ''

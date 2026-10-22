@@ -54,8 +54,22 @@ topics:
   cmd_vel_topic: /nav/cmd_vel_raw        # 进现有 velocity_smoother -> velocity_gate
 
 # ---- 多航点任务 ----
+tour:
+  enabled: true
+  model: MiniMax-M3.1-Flash-Preview
+  tts_model: speech-2.8-turbo
+  voice_id: male-qn-qingse
+  tts_gain: 1.5               # 讲解/对话/文字试听放大；峰值保留5%余量，防止削波
+  asr_backend: minimax       # 不依赖原厂语音唤醒；可改为 unitree 使用官方结果
+  wake_word_enabled: true
+  wake_words: [你好eric, 你好埃里克, 埃里克, eric]
+  wake_session_seconds: 15.0 # 单独唤醒后等待下一句话；播报开始时重新要求唤醒
+  microphone_interface: eth0
+  microphone_source: 192.168.123.161
+  asr_topic: /audio_msg        # 官方 SDK 的 rt/audio_msg 在 ROS 2 中的名称
+  # Key 仅从环境变量或 ~/.config/g1_tour/minimax.key (600) 读取。
 mission:
-  continuous: true            # 整条任务共用路径；到站按保存朝向对齐，不播音频
+  continuous: true            # 普通推进共用任务；明确下一站/跳过操作可提交剩余路线
   waypoint_dwell_seconds: 5.0 # 每站位置与朝向到位后发零速停留5秒，再继续下一站
   waypoint_align_heading: true
   waypoint_yaw_tolerance: 0.17453292519943295      # 位置范围内首次进入±10°即锁定到站

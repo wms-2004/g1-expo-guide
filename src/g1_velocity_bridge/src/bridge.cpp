@@ -12,8 +12,12 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#ifdef G1_BRIDGE_FAULT_TEST
+#include "fake_loco.hpp" // Test-only target: no Unitree SDK or robot DDS linked.
+#else
 #include <unitree/robot/channel/channel_factory.hpp>
 #include <unitree/robot/g1/loco/g1_loco_client.hpp>
+#endif
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -143,6 +147,7 @@ public:
              std::shared_ptr<std_srvs::srv::SetBool::Response> response) {
         std::lock_guard<std::mutex> lock(mutex_);
         contract_.arm(req->data);has_request_=false;confirmed_stamp_=plan_stamp_=0;
+        ++enable_generation_; // Explicit enable/disable retires pending recovery.
         enable_ros_stamp_=get_clock()->now().nanoseconds();
         request_epoch_.retire_through(enable_ros_stamp_);
         prepare_requested_=false; // Preparation requires a fresh confirmed Goal.
@@ -195,13 +200,21 @@ private:
   }
   void run() {
     bool owned=false,native_ready=dry_;int fsm=-1,mode=-1,last_ret=0;
-    g1_bridge::SdkFault sdk_fault;
+    g1_bridge::SdkRecovery recovery;
+    bool recovery_failed_reported=false;
+    uint64_t recovery_generation=0;
     bool query_fsm=true,fsm_ok=false,mode_ok=false;
     double next_query=0.,next_status=0.;std::string last_reason;
     while(running_&&rclcpp::ok()) {
       auto start=std::chrono::steady_clock::now();double now=now_s();
       bool preparation;
-      {std::lock_guard<std::mutex> lock(mutex_);preparation=prepare_requested_;prepare_requested_=false;}
+      {std::lock_guard<std::mutex> lock(mutex_);
+       if(recovery_generation!=enable_generation_) {
+         recovery=g1_bridge::SdkRecovery{};recovery_generation=enable_generation_;
+         recovery_failed_reported=false;
+         fsm_ok=mode_ok=native_ready=false;next_query=0.;
+       }
+       preparation=prepare_requested_&&!recovery.active()&&!recovery.failed();prepare_requested_=false;}
       bool conflict=!dry_&&(now>=next_query||preparation)&&custom_controller_running();
       if(conflict) {
         std::lock_guard<std::mutex> lock(mutex_);contract_.arm(false);
@@ -238,33 +251,67 @@ private:
       g1_bridge::Decision decision;
       double command_age,health_age;
       {std::lock_guard<std::mutex> lock(mutex_);
-        decision=contract_.sample_terminal(now_s(),native_ready,terminal_phase_,
+        decision=contract_.sample_terminal(now_s(),native_ready&&!recovery.active()&&!recovery.failed(),terminal_phase_,
           terminal_raw_wz_,terminal_raw_time_,std::min(contract_.max_wz,terminal_max_wz_));
         command_age=std::min(999.,now_s()-contract_.cmd_time);
         health_age=std::min(999.,now_s()-contract_.health_time);
       }
       auto v=decision.velocity;v[2]*=yaw_sign_;
       bool nonzero=v[0]!=0.||v[2]!=0.;
-      if(!dry_&&(nonzero||owned)) {
+      if(!dry_&&recovery.active()) {
+        // Never replay a nonzero command to test connectivity.
+        v={};owned=false;
+        decision.reason="sdk_timeout_recovering";
+        if(recovery.expired(now_s()))recovery.fail();
+        else if(recovery.probe_due(now_s())) {
+          last_ret=loco_->SetVelocity(0.f,0.f,0.f,float(duration_));
+          recovery.record_zero(last_ret,now_s());
+        }
+        bool navigation_ready;
+        {std::lock_guard<std::mutex> lock(mutex_);
+         const bool idle=contract_.enabled&&!has_request_&&!contract_.goal_ready;
+         const bool live_health=contract_.healthy&&now_s()-contract_.health_time<=contract_.health_timeout;
+         // A cancelled/completed mission may recover the channel to idle, but
+         // can never gain goal authorization from successful ZERO probes.
+         navigation_ready=(contract_.preparation_allowed(now_s())||(idle&&live_health))&&
+           now_s()-contract_.cmd_time<=contract_.timeout&&
+           recovery_generation==enable_generation_&&!conflict;}
+        if(recovery.ready(now_s(),native_ready,navigation_ready)) {
+          recovery.complete();
+          {std::lock_guard<std::mutex> lock(mutex_);
+           // Require a newly sampled command after successful recovery. The
+           // turn bypass also needs a new raw angular sample.
+           contract_.ready_after=now_s();contract_.cmd_time=-1e30;
+           terminal_raw_time_=-1e30;}
+          decision.reason="sdk_timeout_recovered";
+          RCLCPP_INFO(get_logger(),"SDK timeout recovered: 3 ZERO acknowledgements, native state and navigation valid; waiting for fresh command");
+        }
+      } else if(!dry_&&!recovery.failed()&&(nonzero||owned)) {
         last_ret=loco_->SetVelocity(float(v[0]),0.f,float(v[2]),float(duration_));
         owned=nonzero;
         if(last_ret!=0) {
           // The finite SDK duration also stops a command if the response/link is lost.
+          const bool recovering=recovery.begin(last_ret,now_s());
           const int zero_ret=loco_->SetVelocity(0.f,0.f,0.f,float(duration_));owned=false;
           v={};
-          if(sdk_fault.recoverable(last_ret,zero_ret,now_s())) {
-            // Preserve the authorized goal, but require BOTH fresh native state
-            // checks and a new live velocity sample before any nonzero command.
+          if(recovering&&recovery.record_zero(zero_ret,now_s())) {
             fsm_ok=mode_ok=native_ready=false;next_query=0.;
             {std::lock_guard<std::mutex> lock(mutex_);contract_.ready_after=now_s();}
             decision.reason="sdk_timeout_recovering";
-            RCLCPP_WARN(get_logger(),"SDK velocity response timeout (%d); ZERO acknowledged; rechecking native state before resuming",last_ret);
+            RCLCPP_WARN(get_logger(),"SDK response timeout (%d), ZERO result=%d; holding ZERO and retrying for at most 10s",last_ret,zero_ret);
           } else {
             std::lock_guard<std::mutex> lock(mutex_);contract_.arm(false);
             decision.reason="sdk_error";
             RCLCPP_ERROR(get_logger(),"SDK velocity call failed: %d, ZERO result=%d; motion disabled",last_ret,zero_ret);
           }
         }
+      }
+      if(recovery.failed()) {
+        std::lock_guard<std::mutex> lock(mutex_);contract_.arm(false);v={};
+        if(!recovery_failed_reported)
+          RCLCPP_ERROR(get_logger(),"SDK recovery failed or timeout burst limit reached; motion disabled");
+        recovery_failed_reported=true;
+        decision.reason="sdk_error";
       }
       Twist cmd;cmd.linear.x=v[0];cmd.angular.z=v[2];
       if(!rclcpp::ok())break;
@@ -289,6 +336,7 @@ private:
   std::mutex mutex_;g1_bridge::Contract contract_;bool dry_,prepare_;double duration_,yaw_sign_,terminal_max_wz_;
   std::string input_;bool has_request_=false,prepare_requested_=false;
   g1_bridge::RequestEpoch request_epoch_;
+  uint64_t enable_generation_=0;
   Pose requested_;int64_t request_stamp_=0,confirmed_stamp_=0,plan_stamp_=0,enable_ros_stamp_=0;
   double plan_receipt_=0.;
   std::atomic<bool> running_{true};std::thread worker_;
@@ -303,6 +351,13 @@ private:
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr enable_;
 };
 int main(int argc,char **argv) {
+#ifdef G1_BRIDGE_FAULT_TEST
+  const char *domain=std::getenv("ROS_DOMAIN_ID"),*local=std::getenv("ROS_LOCALHOST_ONLY");
+  if(!domain||std::atoi(domain)<1||std::atoi(domain)>232||!local||std::string(local)!="1") {
+    std::cerr<<"Fake SDK test requires an isolated localhost ROS domain"<<std::endl;return 2;
+  }
+  std::cerr<<"SIMULATED SDK FAULT TEST: no robot SDK or hardware transport"<<std::endl;
+#endif
   const char *rmw=std::getenv("RMW_IMPLEMENTATION");
   if(rmw&&std::string(rmw)!="rmw_fastrtps_cpp") {
     std::cerr<<"This SDK bridge requires rmw_fastrtps_cpp to isolate the SDK DDS ABI"<<std::endl;
