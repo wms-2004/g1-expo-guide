@@ -11,6 +11,9 @@ global_localization:
     max_distance: 0.3
     fitness_threshold: 0.95
     max_rmse: 0.2
+    # Opt in for a validated level exhibit map. Weak full-cloud matches require
+    # distinctive above-floor geometry and retain the same correction bounds.
+    flat_floor_structural_matching: false
     # Same ground-relative policy as the PCD save/navigation preparation flow.
     ceiling_filter_enabled: true
     # The reference PCD may have its ceiling cropped. Ignore live points

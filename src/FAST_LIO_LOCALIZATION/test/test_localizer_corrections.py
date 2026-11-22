@@ -7,7 +7,8 @@ import numpy as np
 from std_msgs.msg import Header
 from sensor_msgs_py import point_cloud2
 from fast_lio_localization.core import cloud, pose_matrix
-from fast_lio_localization.localizer import Localizer
+from fast_lio_localization.localizer import Localizer, RegistrationAssessment
+from fast_lio_localization.structural_match import StructuralMatch
 
 
 class LocalizerCorrectionTests(unittest.TestCase):
@@ -61,6 +62,24 @@ class LocalizerCorrectionTests(unittest.TestCase):
         self.assertEqual(corrections, [])
         self.assertEqual(scans, [])
         self.assertEqual(states[-1][0], 'rejected_quality')
+
+    def test_structural_corroboration_uses_existing_correction_bounds(self):
+        for dx in (.1, .2):
+            node, corrections, _, states = self.job(dx=dx, fitness=.93)
+            result = node.future.result()
+            node.future = Future()
+            node.future.set_result(RegistrationAssessment(result.fitness,
+                result.inlier_rmse, result.transformation, np.eye(4),
+                StructuralMatch(300, .88, .09, .03, .2)))
+            node.transform = None  # Initial activation also respects these bounds.
+            Localizer.finish_match(node)
+            if dx == .1:
+                self.assertEqual(states[-1][0], 'accepted')
+                self.assertEqual(states[-1][1]['method'], 'structure')
+                self.assertAlmostEqual(pose_matrix(corrections[0].pose.pose)[0, 3], .035)
+            else:
+                self.assertEqual(states[-1][0], 'rejected_jump')
+                self.assertEqual(corrections, [])
 
     def test_result_from_previous_initial_pose_is_discarded(self):
         node, corrections, scans, states = self.job()

@@ -14,9 +14,11 @@ def generate_launch_description():
         DeclareLaunchArgument('sensor_backend', default_value=EnvironmentVariable(
             'G1_SENSOR_BACKEND', default_value='dds'), choices=['dds', 'livox']),
         DeclareLaunchArgument('network_interface', default_value='eth0'),
+        DeclareLaunchArgument('imu_frame_id', default_value='livox_imu'),
         Node(package='lidar_pkg', executable='lidar_node', name='lidar_bridge',
              condition=IfCondition(PythonExpression(["'", backend, "' == 'dds'"])),
-             parameters=[{'network_interface': LaunchConfiguration('network_interface')}],
+             parameters=[{'network_interface': LaunchConfiguration('network_interface'),
+                          'imu_frame_id': LaunchConfiguration('imu_frame_id')}],
              output='screen'),
         Node(package='livox_ros_driver2', executable='livox_ros_driver2_node',
              name='livox_lidar_publisher',

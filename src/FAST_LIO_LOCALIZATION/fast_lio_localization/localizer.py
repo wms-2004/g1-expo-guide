@@ -1,5 +1,6 @@
 """Synchronized scan-to-map ICP, with a bounded background worker."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
 from pathlib import Path
 import time
 import numpy as np
@@ -18,6 +19,27 @@ import json
 from message_filters import Subscriber, ApproximateTimeSynchronizer
 from .core import pose_matrix, fill_pose, cloud, crop_map, register, planar_initial_body, filter_correction, map_height_mask
 from .map_height import HeightProfile,load_policy,cached_profile
+from .structural_match import StructuralMatch, StructuralReference
+
+
+@dataclass(frozen=True)
+class RegistrationAssessment:
+    fitness: float
+    inlier_rmse: float
+    transformation: np.ndarray
+    initial: np.ndarray
+    structure: StructuralMatch
+
+
+def register_with_validation(source, target, initial, scan_voxel, map_voxel, distance,
+                             iterations, scales, threshold, reference, odom_body):
+    result = register(source, target, initial, scan_voxel, map_voxel, distance, iterations, scales)
+    if (reference is None or not np.isfinite(result.fitness) or result.fitness >= threshold
+            or not np.isfinite(result.transformation).all()):
+        return result
+    structure = reference.check(np.asarray(source.points), result.transformation, odom_body)
+    return RegistrationAssessment(result.fitness, result.inlier_rmse, result.transformation,
+                                  initial, structure)
 
 
 class Localizer(Node):
@@ -32,7 +54,7 @@ class Localizer(Node):
             max_correction_angle=0.08726646259971647,
             initial_pose_is_planar=False, initial_z=0.0, initial_roll=0.0, initial_pitch=0.0,
             match_map_height_bounds=False, map_height_padding=0.1, min_height_retained_fraction=0.5,
-            ceiling_filter_enabled=False, ceiling_filter_config='')
+            ceiling_filter_enabled=False, ceiling_filter_config='', flat_floor_structural_matching=False)
         self.p = {k: self.declare_parameter(k, v).value for k, v in defaults.items()}
         for key in ('map_voxel', 'scan_voxel', 'frequency', 'max_distance',
                     'crop_radius', 'max_scan_age', 'sync_slop', 'max_rmse', 'iterations',
@@ -64,6 +86,11 @@ class Localizer(Node):
         if len(self.map.points) < 20:
             raise ValueError('Map is empty or has fewer than 20 valid points')
         self.points = np.asarray(self.map.points)
+        self.structural_reference = None
+        if self.p['flat_floor_structural_matching']:
+            if self.height_profile is None:
+                raise ValueError('Flat-floor structural matching requires a mapped ground profile')
+            self.structural_reference = StructuralReference(self.points, self.height_profile)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.map_pub = self.create_publisher(PointCloud2, '/global_map', latched)
         self.correction_pub = self.create_publisher(Odometry, '/map_to_odom', 1)
@@ -184,8 +211,9 @@ class Localizer(Node):
             # Wide capture range is useful once for initialization. Re-running
             # the 5x search at every correction can hop between coarse cells.
             scales = (5.0, 1.0) if self.transform is None else (2.0, 1.0)
-            self.future = self.pool.submit(register, source, target, initial.copy(),
-                self.p['scan_voxel'], self.p['map_voxel'], self.p['max_distance'], self.p['iterations'], scales)
+            self.future = self.pool.submit(register_with_validation, source, target, initial.copy(),
+                self.p['scan_voxel'], self.p['map_voxel'], self.p['max_distance'], self.p['iterations'], scales,
+                self.p['fitness_threshold'], self.structural_reference, odom_body)
         except (ValueError, KeyError, AssertionError) as exc:
             self.get_logger().warning(str(exc))
 
@@ -204,19 +232,28 @@ class Localizer(Node):
         if time.monotonic() - received > self.p['max_scan_age']:
             self.status('stale_result')
             return
+        structure = getattr(result, 'structure', None)
+        structural_fix = structure is not None and structure.accepted
+        details = {'structure': asdict(structure)} if structure is not None else {}
         if (not np.isfinite([result.fitness, result.inlier_rmse]).all() or
-                result.fitness < self.p['fitness_threshold'] or result.inlier_rmse > self.p['max_rmse'] or
+                (result.fitness < self.p['fitness_threshold'] and not structural_fix) or
+                result.inlier_rmse > self.p['max_rmse'] or
                 not np.isfinite(result.transformation).all()):
             self.get_logger().warning(f'ICP rejected: fitness={result.fitness:.3f}, RMSE={result.inlier_rmse:.3f}')
-            self.status('rejected_quality', fitness=result.fitness, rmse=result.inlier_rmse)
+            self.status('rejected_quality', fitness=result.fitness, rmse=result.inlier_rmse, **details)
             return
+        previous = self.transform
+        if structural_fix and previous is None:
+            # A structural check can establish a nearby prior, not a large jump
+            # from an operator's initial pose.
+            previous = result.initial
         try:
-            self.transform, step = filter_correction(self.transform, result.transformation, odom_body,
+            self.transform, step = filter_correction(previous, result.transformation, odom_body,
                 self.p['correction_alpha'], self.p['max_correction_xy'], self.p['max_correction_z'],
                 self.p['max_correction_angle'])
         except ValueError as exc:
             self.get_logger().warning(str(exc), throttle_duration_sec=1.0)
-            self.status('rejected_jump', reason=str(exc), fitness=result.fitness, rmse=result.inlier_rmse)
+            self.status('rejected_jump', reason=str(exc), fitness=result.fitness, rmse=result.inlier_rmse, **details)
             return
         out = Odometry()
         out.header = Header(frame_id=self.p['map_frame'], stamp=stamp)
@@ -231,7 +268,8 @@ class Localizer(Node):
         if profile is not None:display=display[profile.mask(display)]
         self.scan_pub.publish(point_cloud2.create_cloud_xyz32(header, display.astype(np.float32)))
         self.status('accepted', fitness=result.fitness, rmse=result.inlier_rmse, correction_step=step,
-                    matching_points=getattr(self,'match_input_counts',{}))
+                    matching_points=getattr(self,'match_input_counts',{}),
+                    method='structure' if structural_fix else 'full_cloud', **details)
         self.get_logger().info(f"ICP accepted: fitness={result.fitness:.3f}, RMSE={result.inlier_rmse:.3f}, "
             f"correction_xy={step['xy']:.3f} m, correction_z={step['z']:.3f} m, "
             f"correction_angle={np.degrees(step['angle']):.2f} deg")
