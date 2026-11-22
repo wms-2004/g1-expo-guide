@@ -519,6 +519,68 @@ def test_cancel_during_sdk_recovery_cannot_resume_old_task(tmp_path,monkeypatch)
         h.close()
 
 
+def test_velocity_gate_hold_preserves_station_during_heading_alignment(tmp_path, monkeypatch):
+    from std_msgs.msg import Bool
+
+    h = MissionHarness(tmp_path, monkeypatch, dwell_seconds=.1, align_heading=True)
+    try:
+        health = h.io.create_publisher(Bool, '/nav/healthy', 10)
+        h.velocity[:] = 0.
+        request, _ = h.start([[3.05, 3.05, 0.], [8.05, 3.05, 0.]], headings=[1., -1.])
+        h.move([2.5, 3.05], seconds=.1)
+        h.wait(lambda: h.states[-1] == 'aligning_goal_yaw')
+        health.publish(Bool(data=False))
+        h.wait(lambda: h.states[-1] == 'navigation_unhealthy')
+        first = len(h.commands)
+        h.spin(h.controller.c['terminal_turn_stall_timeout'] + .3)
+        assert h.manager.queue.active and h.manager.queue.index == 0
+        assert not h.passed and h.controller.follower.phase != 'fault'
+        assert all(c.linear.x == c.angular.z == 0. for c in h.commands[first:])
+        health.publish(Bool(data=True))
+        h.wait(lambda: h.states[-1] == 'aligning_goal_yaw')
+        h.yaw = 1.
+        h.wait(lambda: h.manager.queue.index == 1 and len(h.passed) == 1)
+        assert len(h.missions) == 1
+        assert h.controller._goal_request.header.stamp == request.header.stamp
+    finally:
+        h.close()
+
+
+def test_velocity_gate_hold_does_not_fault_single_goal_turn(tmp_path, monkeypatch):
+    from rclpy.qos import DurabilityPolicy, QoSProfile
+    from std_msgs.msg import Bool
+
+    h = MissionHarness(tmp_path, monkeypatch)
+    try:
+        health = h.io.create_publisher(Bool, '/nav/healthy', 10)
+        policy = h.io.create_publisher(h.String, '/nav3d/waypoint_policy',
+                                      QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        goal = h.PoseStamped()
+        goal.header.frame_id = 'map'
+        goal.header.stamp = h.io.get_clock().now().to_msg()
+        goal.pose.position.x, goal.pose.position.y = 3.05, 3.05
+        goal.pose.orientation.z, goal.pose.orientation.w = math.sin(.5), math.cos(.5)
+        h.velocity[:] = 0.
+        h.goal_pub.publish(goal)
+        h.wait(lambda: h.states[-1:] == ['following'])
+        policy.publish(h.String(data=json.dumps(dict(stamp=token(goal.header.stamp), mode='align'))))
+        h.wait(lambda: h.controller.follower.mode == 'align')
+        h.move([3.05, 3.05])
+        h.wait(lambda: h.states[-1:] == ['aligning_goal_yaw'])
+        health.publish(Bool(data=False))
+        h.wait(lambda: h.states[-1:] == ['navigation_unhealthy'])
+        h.spin(h.controller.c['terminal_turn_stall_timeout'] + .3)
+        assert h.controller.follower.phase == 'align' and not h.reached
+        assert h.commands[-1].angular.z == 0.
+        health.publish(Bool(data=True))
+        h.wait(lambda: h.states[-1:] == ['aligning_goal_yaw'])
+        h.yaw = 1.
+        h.wait(lambda: len(h.reached) == 1)
+        assert h.reached[0].header.stamp == goal.header.stamp
+    finally:
+        h.close()
+
+
 def test_invalid_heading_request_cannot_replace_only_one_navigation_node(tmp_path,monkeypatch):
     h=MissionHarness(tmp_path,monkeypatch,dwell_seconds=.1,align_heading=True)
     try:

@@ -81,6 +81,8 @@ class Controller3D(Node):
         self._mission_reacquiring = False
         self._mission_station_command = None
         self._bridge_recovering = False
+        self._bridge_navigation_unhealthy = False
+        self._navigation_healthy = True
         self._waypoint_policies = {}
         self._last_state = None
         self._smoothed_motion = None
@@ -113,6 +115,7 @@ class Controller3D(Node):
         self.create_subscription(Odometry, '/nav/odom', self.on_velocity, sensor)
         self.create_subscription(Twist, '/nav/cmd_vel_smoothed', self.on_smoothed_motion, sensor)
         self.create_subscription(PointCloud2, '/nav/obstacles', self.on_obstacles, sensor)
+        self.create_subscription(Bool, '/nav/healthy', self.on_navigation_health, sensor)
         self.create_subscription(String, '/nav/bridge_status', self.on_bridge, latch)
         self.create_timer(.05, self.tick)
         self.create_timer(.1, self.publish_tour)
@@ -266,6 +269,10 @@ class Controller3D(Node):
     def on_bridge(self, msg):
         reason = msg.data.split()[1:2]
         self._bridge_recovering = reason == ['sdk_timeout_recovering']
+        self._bridge_navigation_unhealthy = reason == ['navigation_unhealthy']
+
+    def on_navigation_health(self, msg):
+        self._navigation_healthy = msg.data
 
     def on_tour_control(self, msg):
         if self._mission_points is None or self._goal_request is None:
@@ -508,6 +515,12 @@ class Controller3D(Node):
             # Pause heading progress/stall timers while the bridge probes ZERO.
             # The active mission and current station remain unchanged.
             return self.stop('sdk_timeout_recovering')
+        if (not getattr(self, '_navigation_healthy', True)
+                or getattr(self, '_bridge_navigation_unhealthy', False)):
+            # The velocity gate is holding zero. Do not count that time as a
+            # failed turn or failed terminal settle.
+            self.follower.phase_since = None
+            return self.stop('navigation_unhealthy')
         gate = getattr(self, 'tour_gate', None)
         if self._mission_points is not None and gate is not None:
             hold = gate.hold(now)

@@ -70,6 +70,22 @@ class PathFollower:
     """Follow -> brake -> align -> settle. Position drift returns to following."""
     def __init__(self, config):
         self.c = config
+        profile = config.get('rail_speed_profile')
+        self.rail_speed_profile = None
+        if profile:
+            rails = np.asarray(profile['rails'], dtype=float)
+            limits = np.asarray(profile['protection_m'], dtype=float)
+            if (rails.ndim != 3 or rails.shape[1:] != (2, 2) or not len(rails)
+                    or limits.shape != (len(rails),) or not np.isfinite(rails).all()
+                    or not np.isfinite(limits).all() or np.any(limits < 0)):
+                raise ValueError('Invalid rail speed profile geometry')
+            vectors = rails[:, 1]-rails[:, 0]
+            lengths_sq = np.sum(vectors**2,axis=1)
+            near_speed, buffer = float(profile['speed']), float(profile['buffer_m'])
+            if not (np.all(lengths_sq > 0) and math.isfinite(buffer) and buffer > 0
+                    and 0 < near_speed <= config['max_linear']):
+                raise ValueError('Invalid rail speed limit')
+            self.rail_speed_profile = rails[:, 0], vectors, lengths_sq, limits, near_speed, buffer
         self.reset()
 
     def reset(self):
@@ -134,6 +150,14 @@ class PathFollower:
         if not np.isfinite(position).all() or not math.isfinite(yaw):
             return Command(state='waiting_tf')
         route, c = self.route, self.c
+        if self.mode == 'align':
+            for profile in c.get('oriented_goal_arrival_profiles', ()):
+                if math.dist(self.goal[:2], profile['position_xy']) <= .001:
+                    c = {**c, **{key: profile[key] for key in (
+                        'goal_tolerance', 'terminal_alignment_position_margin',
+                        'terminal_yaw_stop_tolerance', 'terminal_alignment_strict_position')
+                        if key in profile}}
+                    break
         distance = float(np.linalg.norm(self.goal[:2]-position[:2]))
         tolerance = float(c['waypoint_tolerance'] if self.mode == 'through' else c['goal_tolerance'])
         arrived = distance <= tolerance and height_ok
@@ -160,7 +184,25 @@ class PathFollower:
             if not self._stable(velocity, now, stationary):
                 return Command(state='braking_goal')
             self._stage('follow')
-        if self.phase == 'follow' and arrived:
+        brake_radius = tolerance
+        alignment_margin = c.get('terminal_alignment_position_margin', 0.)
+        needs_turn = self.goal_yaw is not None and abs(wrap(self.goal_yaw-yaw)) > c['yaw_tolerance']
+        if self.mode == 'align' and self.goal_yaw is not None and alignment_margin > 0:
+            # Leave room for stepping drift, provided the planner can reach
+            # that far into the arrival band. The final receipt still uses it all.
+            endpoint = route.points[-1] if end_distance is None else route.point(end_distance)
+            snap_error = float(np.linalg.norm(endpoint[:2]-self.goal[:2]))
+            brake_radius = tolerance-alignment_margin
+            if c.get('terminal_alignment_strict_position', False):
+                if (snap_error+.04 > brake_radius and arrived
+                        and self.phase in ('follow', 'brake') and (needs_turn or self.correcting)):
+                    self.fault_state = 'terminal_drift'
+                    self._stage('fault')
+                    return Command(state=self.fault_state)
+            else:
+                brake_radius = min(tolerance, max(brake_radius, snap_error+.04))
+        ready_to_brake = arrived and (distance <= brake_radius or not (self.correcting or needs_turn))
+        if self.phase == 'follow' and ready_to_brake:
             if self.mode in ('through', 'stop'):
                 self._stage('done')
                 return Command(state='goal_reached')
@@ -168,7 +210,11 @@ class PathFollower:
         if self.phase == 'brake':
             if not self._stable(velocity, now, stationary):
                 return Command(state='braking_goal')
-            self._stage('settle' if self.goal_yaw is None or abs(wrap(self.goal_yaw-yaw)) <= c['yaw_tolerance'] else 'align')
+            if alignment_margin > 0 and needs_turn and distance > brake_radius:
+                self.correcting = True
+                self._stage('follow')
+            else:
+                self._stage('align' if needs_turn else 'settle')
         if self.phase == 'align':
             error = wrap(self.goal_yaw-yaw)
             if abs(error) <= min(c['terminal_yaw_stop_tolerance'], c['yaw_tolerance']):
@@ -187,7 +233,11 @@ class PathFollower:
                 if self.goal_yaw is None or abs(wrap(self.goal_yaw-yaw)) <= c['yaw_tolerance']:
                     self._stage('done')
                     return Command(state='goal_reached')
-                self._stage('align')
+                if alignment_margin > 0 and distance > brake_radius:
+                    self.correcting = True
+                    self._stage('follow')
+                else:
+                    self._stage('align')
             return Command(state='settling_goal_yaw')
 
         route.project(position[:2], search=float(c.get('projection_window', 3.)), end=end_distance)
@@ -204,12 +254,22 @@ class PathFollower:
             return Command(0., math.copysign(angular_limit, heading), 'turning_to_path')
         curvature = 2.*fy / max(length*length, .01)
         cap = min(float(c['max_linear']), speed_cap)
+        if self.rail_speed_profile is not None:
+            origins, vectors, lengths_sq, limits, near_speed, buffer = self.rail_speed_profile
+            delta = position[:2]-origins
+            along = np.clip((delta*vectors).sum(axis=1)/lengths_sq,0.,1.)
+            surplus = float(np.min(np.linalg.norm(delta-along[:,None]*vectors,axis=1)-limits))
+            available = max(0., surplus-buffer-c.get('obstacle_reaction_time', .5)*c['max_linear'])
+            cap = min(cap, math.sqrt(near_speed**2+2.*c['arrival_deceleration']*available))
         if terrain:
             cap = min(cap, c['terrain_max_linear'])
         if self.correcting:
             cap = min(cap, c['terminal_correction_speed'])
         if self.mode != 'through':
-            cap = min(cap, math.sqrt(2.*c['arrival_deceleration']*max(0., distance-.5*tolerance)))
+            # Decelerate for the band this approach actually needs. Using the
+            # wider receipt tolerance can command zero outside the turn band.
+            approach_radius = brake_radius if needs_turn or self.correcting else tolerance
+            cap = min(cap, math.sqrt(2.*c['arrival_deceleration']*max(0., distance-.5*approach_radius)))
             if distance < c['arrival_slow_radius']:
                 cap = min(cap, c['arrival_max_linear'])
         # Reduce speed for curvature; unlike the old distance gain, lookahead

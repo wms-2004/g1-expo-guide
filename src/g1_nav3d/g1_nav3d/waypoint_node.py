@@ -466,6 +466,7 @@ class WaypointManager(Node):
                       'tour_connection_lost': '导览节点未连接，保持停车',
                       'tour_conversation': '对话已暂停行走，说“继续”恢复导览',
                       'sdk_timeout_recovering': 'SDK通信恢复中，保持零速并保留任务',
+                      'navigation_unhealthy': '导航数据暂不可用，保持零速等待恢复',
                       'waypoint_dwell': f'到站停车{self.cfg.get("mission", {}).get("waypoint_dwell_seconds", 5.):g}秒',
                       'waiting_tf': '等待定位', 'waiting_odometry': '等待里程计速度',
                       'blocked_obstacle': '前方被挡，等待局部绕行',

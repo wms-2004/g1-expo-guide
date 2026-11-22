@@ -27,6 +27,17 @@ def test_long_straight_speed_does_not_depend_on_point_density_or_lookahead():
         assert command.linear == pytest.approx(1.) and command.angular == 0.
 
 
+def test_rail_speed_limit_preserves_open_cruise_and_slows_near_exhibits():
+    c = load_config()['controller']
+    c.update(max_linear=.50, rail_speed_profile=dict(
+        rails=[[[0., 0.], [10., 0.]]], protection_m=[.70], speed=.25, buffer_m=.85))
+    for y, speed in ((1.4, .25), (3.0, .50)):
+        f = PathFollower(c)
+        f.goal = np.array([10., y, 0.])
+        f.set_path([[0., y, 0.], f.goal])
+        assert f.command([1., y, 1.3], 0., np.zeros(3), 0.).linear == pytest.approx(speed)
+
+
 def test_heartbeat_retains_progress_and_replacement_route_starts_here():
     f = follower((10, 0, 0))
     for x in np.arange(0, 7., .5):
@@ -188,6 +199,64 @@ def test_recorded_twenty_cm_boundary_sway_does_not_interrupt_terminal_turn():
     f.command([1.78, 0., 1.3], -.2, np.zeros(3), 3.)
     command = f.command([1.78, 0., 1.3], -.2, np.zeros(3), 3.4)
     assert command.state == 'correcting_goal_position' and 0 < command.linear <= .2
+
+
+def test_terminal_approach_leaves_room_for_drift_and_yaw_recoil():
+    f = follower(yaw=0.)
+    f.c.update(goal_tolerance=.70, terminal_position_window=.80,
+               terminal_alignment_position_margin=.20,
+               yaw_tolerance=math.radians(55), terminal_yaw_stop_tolerance=math.radians(40))
+    zero = np.zeros(3)
+    # E1 entered the old brake band at 0.65 m, needing about 70 degrees of turn.
+    # Approach horizontally first, allowing an equally large turn from inside the band.
+    assert f.command([1.35, 0, 1.3], -math.radians(65), zero, 0).state == 'following'
+    assert f.command([1.51, 0, 1.3], -math.radians(65), zero, 1).state == 'braking_goal'
+    assert f.command([1.51, 0, 1.3], -math.radians(65), zero, 1.4).state == 'aligning_goal_yaw'
+    assert f.command([1.40, 0, 1.3], -math.radians(51), [0, 0, .3], 1.8).angular > 0
+    assert f.command([1.37, 0, 1.3], -math.radians(39), [0, 0, .3], 2).state == 'settling_goal_yaw'
+    assert f.command([1.33, 0, 1.3], -math.radians(49), zero, 3).state == 'settling_goal_yaw'
+    assert f.command([1.33, 0, 1.3], -math.radians(49), zero, 3.4).state == 'goal_reached'
+
+
+def test_alignment_margin_allows_a_valid_snapped_endpoint_and_aligned_arrival():
+    f = follower(yaw=0.)
+    f.c.update(goal_tolerance=.70, terminal_alignment_position_margin=.20)
+    f.set_path([[0, 0, 0], [1.35, 0, 0]])
+    assert f.command([1.35, 0, 1.3], -1.3, np.zeros(3), 0).state == 'braking_goal'
+    f = follower(yaw=0.)
+    f.c.update(goal_tolerance=.70, terminal_alignment_position_margin=.20)
+    assert f.command([1.35, 0, 1.3], 0., np.zeros(3), 0).state == 'braking_goal'
+
+
+def test_oriented_goal_arrival_profile_only_applies_to_its_goal():
+    f = follower(yaw=0.)
+    f.c.update(goal_tolerance=.70, oriented_goal_arrival_profiles=[
+        {'position_xy': [2., 0.], 'goal_tolerance': .50}])
+    position = [1.40, 0., 1.3]
+    assert f.command(position, 0., np.zeros(3), 0).state == 'following'
+    f.goal = np.array([2., .10, 0.])
+    assert f.command(position, 0., np.zeros(3), 1).state == 'braking_goal'
+
+
+def test_strict_turn_position_rechecks_after_braking_and_rejects_unsafe_snap():
+    f = follower(yaw=0.)
+    f.c.update(goal_tolerance=.50, terminal_alignment_position_margin=.25,
+               terminal_alignment_strict_position=True)
+    zero = np.zeros(3)
+    assert f.command([1.80, 0, 1.3], -1.0, zero, 0).state == 'braking_goal'
+    command = f.command([1.65, 0, 1.3], -1.0, zero, .4)
+    assert command.linear > 0 and command.state == 'correcting_goal_position'
+    f.set_path([[1.65, 0, 0], [1.70, 0, 0]])
+    command = f.command([1.65, 0, 1.3], -1.0, zero, .5)
+    assert command.linear == command.angular == 0 and command.state == 'terminal_drift'
+
+
+def test_braking_for_wide_arrival_does_not_stop_short_of_the_turn_region():
+    f = follower(yaw=math.pi/2)
+    f.c.update(goal_tolerance=.60, terminal_alignment_position_margin=.40,
+               terminal_alignment_strict_position=True)
+    assert f.command([1.76, 0, 1.3], 0., np.zeros(3), 0.).linear > 0.
+    assert f.command([1.81, 0, 1.3], 0., np.zeros(3), 1.).state == 'braking_goal'
 
 
 def test_height_mismatch_never_reports_arrival_from_below_platform():
