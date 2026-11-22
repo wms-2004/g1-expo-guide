@@ -62,7 +62,7 @@ tour:
   tts_gain: 1.5               # 讲解/对话/文字试听放大；峰值保留5%余量，防止削波
   asr_backend: minimax       # 不依赖原厂语音唤醒；可改为 unitree 使用官方结果
   wake_word_enabled: true
-  wake_words: [你好eric, 你好埃里克, 埃里克, eric]
+  wake_words: [你好小天, 小天]
   wake_session_seconds: 15.0 # 单独唤醒后等待下一句话；播报开始时重新要求唤醒
   microphone_interface: eth0
   microphone_source: 192.168.123.161

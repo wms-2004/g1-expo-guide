@@ -5,7 +5,7 @@ import re
 import unicodedata
 
 
-DEFAULT_WORDS = ('你好eric', '你好埃里克', '埃里克', 'eric')
+DEFAULT_WORDS = ('你好小天', '小天')
 SEPARATORS = r'[\s，,。.!！?？、:：;；\-]*'
 
 

@@ -349,7 +349,10 @@ class WaypointPanel:
             else:
                 self.microphone_button.configure(state='disabled')
                 asr = '官方ASR发布端存在' if data.get('asr_publishers') else '未发现官方ASR发布端'
-            wake = ('已唤醒' if data.get('voice_awake') else '唤醒：Eric / 埃里克') if data.get('wake_word_enabled') else '无需唤醒'
+            wake = '无需唤醒'
+            if data.get('wake_word_enabled'):
+                words = ' / '.join(data.get('wake_words') or ['小天'])
+                wake = '已唤醒' if data.get('voice_awake') else f'唤醒：{words}'
             self.tour_status.set(f'{data["model"]} | {asr} | {wake} | {data["message"]}')
         except (ValueError, KeyError, TypeError):
             pass

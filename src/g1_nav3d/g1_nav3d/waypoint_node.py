@@ -24,6 +24,7 @@ from .traversal import GroundReference
 from .waypoints import WaypointQueue, read_mission, save_mission
 from .audio import audio_duration, audio_name
 from .stationary import StationaryObserver
+from .tour_contract import TourGate
 
 
 def stamp_key(stamp):
@@ -43,6 +44,8 @@ class WaypointManager(Node):
             config = config.replace('package://g1_nav3d', get_package_share_directory('g1_nav3d'))
         self.cfg = load_config(config)
         self.continuous = bool(self.cfg.get('mission', {}).get('continuous', True))
+        tour = self.cfg.get('tour', {})
+        self.station_tour = TourGate(True) if not self.continuous and tour.get('enabled') and tour.get('station_only') else None
         self._mission_token = None
         self.route_ids = []
         self.skipped_ids = set()
@@ -81,6 +84,10 @@ class WaypointManager(Node):
         self.create_subscription(Path, '/nav3d/waypoints', self.on_path, 10)
         self.create_subscription(String, '/nav3d/waypoint_draft', self.on_draft, 10)
         self.create_subscription(String, '/nav3d/tour/command', self.on_tour_command, 10)
+        if self.station_tour is not None:
+            self.station_tour_pub = self.create_publisher(String, '/nav3d/tour/station_navigation', 10)
+            self.create_subscription(String, '/nav3d/tour/control', self.on_station_tour_control, 10)
+            self.create_timer(.2, self.publish_station_tour)
         self.create_subscription(String, '/nav3d/audio/status', self.on_audio,
                                  QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_subscription(Odometry, '/nav/odom', self.on_velocity, qos_profile_sensor_data)
@@ -208,6 +215,8 @@ class WaypointManager(Node):
         q = goal.pose.orientation
         q.x, q.y, q.z, q.w = map(float, orientation)
         self.queue.token = stamp_key(goal.header.stamp)
+        if self.station_tour is not None:
+            self.station_tour.reset(self.queue.token)
         self.active_goal = goal
         self.owned_goals.append((self.queue.token, deepcopy(goal.pose)))
         # Every mission waypoint now stands still; an explicit heading aligns first.
@@ -351,24 +360,49 @@ class WaypointManager(Node):
             self.stable_since = now
         return now-self.stable_since >= .35
 
+    def publish_station_tour(self):
+        self.station_tour_pub.publish(String(data=json.dumps(dict(
+            stamp=self.queue.token, index=self.queue.index, active=self.queue.active,
+            arrived=self.queue.active and self.queue.state == 'playing'))))
+
+    def on_station_tour_control(self, msg):
+        if not self.queue.active or self.queue.state != 'playing':
+            return
+        try:
+            receipt = json.loads(msg.data)
+            if self.station_tour.receive(receipt, self.queue.index, time.monotonic()) and not receipt['release']:
+                self.station_tour.released = -1
+        except (ValueError, TypeError, AttributeError):
+            return
+
     def tick(self):
         if self.continuous:
             return  # Passage/completion events advance the mission without stop/audio waits.
         if not self.queue.active or self.queue.state == 'running':
             return
         now = time.monotonic()
+        station_tour = getattr(self, 'station_tour', None)
         if self.hold_deadline is not None and now > self.hold_deadline:
             if self.queue.state != 'playing':
                 return self.cancel('stationary_timeout', '到站后无法确认持续站稳，任务已停车')
             return self.cancel('audio_error', '停车或播放超时，任务已停车')
         if self.queue.state == 'playing':
-            if now-self.audio_ready_time > 2.:
-                self.cancel('audio_error', '音频节点失联，任务已停车')
-            return
+            if station_tour is None:
+                if now-self.audio_ready_time > 2.:
+                    self.cancel('audio_error', '音频节点失联，任务已停车')
+                return
+            if station_tour.hold(now) or station_tour.released != self.queue.index:
+                return
         if not self.standing(now):
             return
         w = self.queue.route[self.queue.index]
         if self.queue.state == 'settling' and w.get('audio'):
+            if station_tour is not None:
+                self.queue.state = 'playing'
+                self.hold_deadline = None
+                self.message = f'航点 {self.queue.index+1} 语音讲解：{audio_name(w["audio"])}'
+                self.publish()
+                return
             try:
                 duration = audio_duration(w['audio'])
                 if now-self.audio_ready_time > 2.:
@@ -540,7 +574,7 @@ class WaypointManager(Node):
             state=self.queue.state, active=self.queue.active, index=self.queue.index,
             waypoints=self.queue.draft, message=self.message, file=self.filename(),
             continuous=self.continuous,
-            token=self._mission_token, route=self.queue.route,
+            token=self.queue.token if self.station_tour is not None else self._mission_token, route=self.queue.route,
             route_ids=self.route_ids, skipped_ids=sorted(self.skipped_ids),
             tour_enabled=self.cfg.get('tour', {}).get('enabled', False),
             waypoint_align_heading=self.cfg.get('mission', {}).get('waypoint_align_heading', True),

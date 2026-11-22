@@ -17,6 +17,7 @@ from g1_nav3d.audio import audio_duration, import_audio
 from g1_nav3d.waypoints import WaypointQueue, read_mission, save_mission, validate_waypoints
 from g1_nav3d.waypoint_node import WaypointManager
 from g1_nav3d.stationary import StationaryObserver
+from g1_nav3d.tour_contract import TourGate
 
 
 def wav(path, rate=16000, channels=1, seconds=.2):
@@ -112,6 +113,25 @@ def test_each_stop_waits_for_stationarity_and_its_own_audio_completion(tmp_path,
     assert node.queue.state=='audio_settling' and not dispatch
     tick();tick(1.5)
     assert dispatch==[1] and node.queue.index==1
+
+
+def test_station_voice_holds_until_current_unpaused_release(tmp_path, monkeypatch):
+    node, goal, audio, dispatch, _, tick = manager(tmp_path, monkeypatch)
+    node.station_tour = TourGate(True)
+    node.station_tour.reset(node.queue.token)
+    node.on_reached(goal)
+    tick(1.6)
+    assert node.queue.state == 'playing' and not audio and not dispatch
+    def receive(seq, stamp, released, paused):
+        WaypointManager.on_station_tour_control(node, String(data=json.dumps(dict(
+            stamp=stamp, index=0, session='voice', seq=seq, paused=paused, release=released))))
+        tick(.1)
+    receive(1, node.queue.token-1, True, False)
+    receive(2, node.queue.token, True, True)
+    receive(3, node.queue.token, False, False)
+    assert not dispatch and node.station_tour.released == -1
+    receive(4, node.queue.token, True, False)
+    assert dispatch == [1]
 
 
 def test_position_correction_keeps_current_waypoint_and_arrival_token(tmp_path,monkeypatch):

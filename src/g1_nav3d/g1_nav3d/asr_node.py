@@ -35,8 +35,10 @@ class SpeechRecognition(Node):
         self.backend = self.cfg.get('asr_backend', 'minimax')
         self.enabled = self.backend == 'minimax'
         self.capture = bool(self.get_parameter('capture_enabled').value)
-        # Synthetic ROS tests must never silently tap the physical microphone.
-        if os.environ.get('ROS_DOMAIN_ID', '0') != '0' and os.environ.get('ROS_LOCALHOST_ONLY') == '1':
+        # Keep synthetic ROS tests silent unless a real deployment opts in.
+        if (os.environ.get('ROS_DOMAIN_ID', '0') != '0'
+                and os.environ.get('ROS_LOCALHOST_ONLY') == '1'
+                and self.cfg.get('microphone_allow_in_localhost') is not True):
             self.capture = False
         self.alive, self.generation = True, 0
         self.frames, self.results = queue.Queue(maxsize=100), queue.Queue()
@@ -50,6 +52,7 @@ class SpeechRecognition(Node):
         self.frontend = None
         self.current = None
         self.pending_ids = set()
+        self.wake_claim = None
         self.last_packet = 0.
         self.warmup_until = 0.
         self.reference_id = None
@@ -166,6 +169,7 @@ class SpeechRecognition(Node):
         for id in self.pending_ids:
             self.emit('error', id=id, message=message)
         self.pending_ids.clear()
+        self.wake_claim = None
         self.current = None
         self.segmenter.reset()
         self.message = message
@@ -241,10 +245,16 @@ class SpeechRecognition(Node):
                     self.preview_wake()
                 continue
             if event[0] == 'start':
-                self.generation += 1
+                now = time.monotonic()
+                # A later VAD onset, including echo, must not invalidate the
+                # full transcript of an utterance whose wake prefix was heard.
+                if not (self.wake_claim and self.wake_claim[0] in self.pending_ids
+                        and now < self.wake_claim[1]):
+                    self.generation += 1
+                    self.pending_ids.clear()
                 self.current = uuid.uuid4().hex
-                self.voice_started, self.preview_sent = time.monotonic(), False
-                self.pending_ids = {self.current}
+                self.voice_started, self.preview_sent = now, False
+                self.pending_ids.add(self.current)
                 self.message = '正在听，请说话'
                 self.emit('start', id=self.current)
             else:
@@ -258,6 +268,7 @@ class SpeechRecognition(Node):
                 continue
             if event == 'preview':
                 if id in self.pending_ids and self.wake_filter.match(value):
+                    self.wake_claim = id, time.monotonic()+4.
                     self.emit('preview', id=id, text=value)
                 continue
             self.pending_ids.discard(id)
