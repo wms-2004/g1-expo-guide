@@ -6,7 +6,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument,GroupAction,IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 
 
 def generate_launch_description():
@@ -17,13 +17,16 @@ def generate_launch_description():
         if os.environ.get('DISPLAY','').startswith(':100') and os.access(vgl,os.X_OK) else ''
     args=[
         DeclareLaunchArgument('map',default_value=os.path.expanduser('~/nav_ws/maps/scans_static_terrain3d.yaml')),
+        DeclareLaunchArgument('config_file',default_value=os.path.join(nav,'config','nav3d_g1.yaml')),
         DeclareLaunchArgument('pcd',default_value=os.path.expanduser('~/nav_ws/src/FAST_LIO/PCD/scans_static.pcd')),
         DeclareLaunchArgument('start_localization',default_value='true'),
         DeclareLaunchArgument('start_lidar_bridge',default_value='false'),
         DeclareLaunchArgument('network_interface',default_value='eth0'),
         DeclareLaunchArgument('start_velocity_bridge',default_value='true'),
         DeclareLaunchArgument('dry_run',default_value='false'),
-        DeclareLaunchArgument('auto_enable_motion',default_value='true'),
+        DeclareLaunchArgument('tour_backend',default_value='legacy',choices=['legacy','duplex']),
+        DeclareLaunchArgument('auto_enable_motion',default_value=PythonExpression([
+            "'false' if '", LaunchConfiguration('tour_backend'), "' == 'duplex' else 'true'"])),
         DeclareLaunchArgument('prepare_walkrun_on_enable',default_value='false'),
         DeclareLaunchArgument('yaw_sign',default_value=os.environ.get('G1_YAW_SIGN','1.0')),
         DeclareLaunchArgument('rviz',default_value='true'),
@@ -55,8 +58,10 @@ def generate_launch_description():
                 'use_sim_time':LaunchConfiguration('use_sim_time')}.items())]),
         GroupAction([IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(nav,'launch','nav3d.launch.py')),
             launch_arguments={'map':LaunchConfiguration('map'),'rviz':LaunchConfiguration('rviz'),
+                'config_file':LaunchConfiguration('config_file'),
                 'mission_file':LaunchConfiguration('mission_file'),
                 'waypoint_panel':LaunchConfiguration('waypoint_panel'),
+                'tour_backend':LaunchConfiguration('tour_backend'),
                 'audio_dry_run':LaunchConfiguration('dry_run'),
                 'network_interface':LaunchConfiguration('network_interface'),
                 'surface_mesh':'false','cmd_vel_topic':LaunchConfiguration('cmd_vel_topic'),

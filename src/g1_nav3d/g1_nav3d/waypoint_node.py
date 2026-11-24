@@ -37,6 +37,7 @@ class WaypointManager(Node):
         self.declare_parameter('map_file', '')
         self.declare_parameter('accept_clicks', True)
         self.declare_parameter('config_file', '')
+        self.declare_parameter('duplex_control', False)
         self.declare_parameter('mission_file', str(FilePath.home()/'nav_ws/missions/waypoints.yaml'))
         config = self.get_parameter('config_file').value or None
         if config and config.startswith('package://g1_nav3d'):
@@ -44,9 +45,17 @@ class WaypointManager(Node):
             config = config.replace('package://g1_nav3d', get_package_share_directory('g1_nav3d'))
         self.cfg = load_config(config)
         self.continuous = bool(self.cfg.get('mission', {}).get('continuous', True))
+        self.duplex_control = self.get_parameter('duplex_control').value
         tour = self.cfg.get('tour', {})
-        self.station_tour = TourGate(True) if not self.continuous and tour.get('enabled') and tour.get('station_only') else None
+        station_voice = self.duplex_control or tour.get('station_only')
+        self.station_tour = TourGate(True) if not self.continuous and tour.get('enabled') and station_voice else None
         self._mission_token = None
+        self._last_goal_stamp = 0
+        self.duplex_owner = None
+        self.terminal_stamp = None
+        self._duplex_results = {}
+        self._draft_snapshot = None
+        self.draft_revision = None
         self.route_ids = []
         self.skipped_ids = set()
         self._tour_requests = deque(maxlen=200)
@@ -73,6 +82,7 @@ class WaypointManager(Node):
         self.mission_pub = self.create_publisher(Path, '/nav3d/mission', 10)
         self.cancel_pub = self.create_publisher(Empty, '/nav3d/cancel', 10)
         self.state_pub = self.create_publisher(String, '/nav3d/waypoint_state', latch)
+        self.tour_result = self.create_publisher(String, '/nav3d/tour/command_result', 10)
         self.status_pub = self.create_publisher(String, '/nav3d/mission_status', latch)
         self.mark_pub = self.create_publisher(MarkerArray, '/nav3d/waypoint_markers', latch)
         self.audio_pub = self.create_publisher(String, '/nav3d/audio/request', 10)
@@ -187,6 +197,16 @@ class WaypointManager(Node):
             self.queue.replace([self.support(w) for w in values])
         self.edit(replace)
 
+    def set_dispatch_stamp(self, header):
+        header.stamp = self.get_clock().now().to_msg()
+        token = stamp_key(header.stamp)
+        if self.duplex_control:
+            # Keep visits ordered if the ROS clock steps back between dispatches.
+            token = max(token, self._last_goal_stamp + 1)
+            header.stamp.sec, header.stamp.nanosec = divmod(token, 1_000_000_000)
+            self._last_goal_stamp = token
+        return token
+
     def dispatch(self):
         if self.continuous:
             return self.dispatch_mission()
@@ -194,7 +214,7 @@ class WaypointManager(Node):
         w = self.queue.route[self.queue.index]
         goal = PoseStamped()
         goal.header.frame_id = self.frame
-        goal.header.stamp = self.get_clock().now().to_msg()
+        token = self.set_dispatch_stamp(goal.header)
         goal.pose.position.x, goal.pose.position.y, goal.pose.position.z = map(float, w['position'])
         orientation = w['orientation']
         if orientation is None:
@@ -214,9 +234,11 @@ class WaypointManager(Node):
                            Rotation.from_euler('z', yaw)).as_quat()
         q = goal.pose.orientation
         q.x, q.y, q.z, q.w = map(float, orientation)
-        self.queue.token = stamp_key(goal.header.stamp)
+        self.queue.token = token
         if self.station_tour is not None:
-            self.station_tour.reset(self.queue.token)
+            self.station_tour.reset(token)
+            if self.duplex_control:
+                self.station_tour.last = time.monotonic()
         self.active_goal = goal
         self.owned_goals.append((self.queue.token, deepcopy(goal.pose)))
         # Every mission waypoint now stands still; an explicit heading aligns first.
@@ -229,14 +251,14 @@ class WaypointManager(Node):
     def dispatch_mission(self):
         mission = Path()
         mission.header.frame_id = self.frame
-        mission.header.stamp = self.get_clock().now().to_msg()
+        token = self.set_dispatch_stamp(mission.header)
         for waypoint in self.queue.route:
             pose = PoseStamped(); pose.header = deepcopy(mission.header)
             pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = map(float, waypoint['position'])
             orientation = waypoint['orientation'] or [0., 0., 0., 0.]
             q = pose.pose.orientation; q.x, q.y, q.z, q.w = map(float, orientation)
             mission.poses.append(pose)
-        self._mission_token = stamp_key(mission.header.stamp)
+        self._mission_token = token
         self.queue.token = self._mission_token
         self.active_goal = deepcopy(mission.poses[-1])
         self.stationary.reset()
@@ -250,6 +272,12 @@ class WaypointManager(Node):
         """Explicit route edits get a fresh atomic mission; old receipts cannot act."""
         try:
             data = json.loads(msg.data)
+            if not isinstance(data, dict):
+                return
+            if self.duplex_control:
+                if data.get('source') == 'duplex':
+                    self.on_duplex_command(data)
+                return
             if (not self.continuous or not self.queue.active
                     or data.get('stamp') != self._mission_token
                     or not isinstance(data.get('id'), str) or not data['id']
@@ -268,18 +296,64 @@ class WaypointManager(Node):
                     self.message = f'已标记跳过站点 {target+1}'
                     self.publish()
                     return
-            remaining = [(i, w) for i, w in zip(self.route_ids, self.queue.route)][self.queue.index+1:]
-            remaining = [(i, w) for i, w in remaining if i not in self.skipped_ids]
-            if not remaining:
-                self.cancel('completed', '导览已结束，保持停车')
-                return
-            self.route_ids = [i for i, _ in remaining]
-            self.queue.route = [deepcopy(w) for _, w in remaining]
-            self.queue.index, self.queue.token, self.queue.state = 0, None, 'running'
-            self.dispatch_mission()
+            self.dispatch_remaining()
         except (ValueError, TypeError, KeyError) as exc:
             self.message = str(exc)
             self.publish()
+
+    def dispatch_remaining(self):
+        remaining = list(zip(self.route_ids, self.queue.route))[self.queue.index+1:]
+        remaining = [(i, w) for i, w in remaining if i not in self.skipped_ids]
+        if not remaining:
+            self.cancel('completed', '导览已结束，保持停车')
+            return
+        self.route_ids = [i for i, _ in remaining]
+        self.queue.route = [deepcopy(w) for _, w in remaining]
+        self.queue.index, self.queue.token, self.queue.state = 0, None, 'running'
+        self.dispatch_mission()
+
+    def on_duplex_command(self, data):
+        request_id, owner = data.get('id'), data.get('session')
+        if not all(isinstance(item, str) and 0 < len(item) <= 80 for item in (request_id, owner)):
+            return
+        key = (owner, request_id)
+        if key in self._duplex_results:
+            self.tour_result.publish(String(data=self._duplex_results[key]))
+            return
+        action = data.get('action')
+        previous_stamp = self.queue.token
+        reason = ''
+        try:
+            if not self.cfg.get('tour', {}).get('enabled', False):
+                raise ValueError('请在当前导航配置中开启导览控制。')
+            if action == 'start':
+                if self.queue.active or data.get('draft_revision') != self.draft_revision:
+                    raise ValueError('航点草稿已经变更或正有任务执行。')
+                response = self.action('start', Trigger.Response(), owner=owner)
+                if not response.success:
+                    raise ValueError(response.message)
+            else:
+                index = self.queue.index
+                if (not self.queue.active or not previous_stamp or self.duplex_owner != owner
+                        or type(data.get('stamp')) is not int or data['stamp'] != previous_stamp
+                        or type(data.get('index')) is not int or data['index'] != index
+                        or type(data.get('route_id')) is not int or data['route_id'] != self.route_ids[index]):
+                    raise ValueError('命令不属于当前执行中的任务和航点。')
+                if action == 'cancel':
+                    self.cancel('cancelled', '导览任务已取消，保持停车')
+                elif action == 'skip' and self.continuous and index + 1 < len(self.route_ids):
+                    self.skipped_ids.add(self.route_ids[index])
+                    self.dispatch_remaining()
+                else:
+                    raise ValueError('当前航点不支持此命令。')
+        except (ValueError, KeyError, TypeError) as exc:
+            reason = str(exc)
+        result = json.dumps(dict(id=request_id, session=owner, action=action, accepted=not reason,
+                                 reason=reason, previous_stamp=previous_stamp, resulting_stamp=self.queue.token))
+        self._duplex_results[key] = result
+        if len(self._duplex_results) > 256:
+            del self._duplex_results[next(iter(self._duplex_results))]
+        self.tour_result.publish(String(data=result))
 
     def on_passed(self, msg):
         if not self.continuous or not self.queue.active or self._mission_token is None:
@@ -315,7 +389,9 @@ class WaypointManager(Node):
                 self.queue.token = self._mission_token
                 self.queue.reached(self._mission_token)
             self.active_goal = None
+            self.terminal_stamp = self._mission_token
             self._mission_token = None
+            self.duplex_owner = None
             self.message = '全部航点已完成，机器人保持停车'
             self.publish()
             return
@@ -361,27 +437,42 @@ class WaypointManager(Node):
         return now-self.stable_since >= .35
 
     def publish_station_tour(self):
+        arrived = self.queue.active and self.queue.state in ('playing', 'audio_settling')
         self.station_tour_pub.publish(String(data=json.dumps(dict(
             stamp=self.queue.token, index=self.queue.index, active=self.queue.active,
-            arrived=self.queue.active and self.queue.state == 'playing'))))
+            enabled=self.station_tour.enabled, state=self.queue.state, seq=self.station_tour.seq,
+            arrived=arrived))))
 
     def on_station_tour_control(self, msg):
-        if not self.queue.active or self.queue.state != 'playing':
+        if not self.queue.active or (not self.duplex_control and self.queue.state != 'playing'):
             return
         try:
             receipt = json.loads(msg.data)
-            if self.station_tour.receive(receipt, self.queue.index, time.monotonic()) and not receipt['release']:
+            if (not isinstance(receipt, dict)
+                    or (self.duplex_control and receipt.get('session') != self.duplex_owner)):
+                return
+            now = time.monotonic()
+            if not self.station_tour.receive(receipt, self.queue.index, now):
+                return
+            if not receipt['release']:
                 self.station_tour.released = -1
+            elif self.duplex_control and self.queue.state == 'playing' and not receipt['paused']:
+                self.audio_finished(now)
         except (ValueError, TypeError, AttributeError):
             return
 
     def tick(self):
         if self.continuous:
             return  # Passage/completion events advance the mission without stop/audio waits.
-        if not self.queue.active or self.queue.state == 'running':
+        if not self.queue.active:
             return
         now = time.monotonic()
         station_tour = getattr(self, 'station_tour', None)
+        station_hold = station_tour.hold(now) if station_tour is not None else ''
+        if self.queue.state == 'running':
+            if self.duplex_control and station_hold == 'tour_connection_lost':
+                self.cancel('tour_connection_lost', 'Duplex 导览失联，已取消当前导航并请求停车')
+            return
         if self.hold_deadline is not None and now > self.hold_deadline:
             if self.queue.state != 'playing':
                 return self.cancel('stationary_timeout', '到站后无法确认持续站稳，任务已停车')
@@ -391,11 +482,20 @@ class WaypointManager(Node):
                 if now-self.audio_ready_time > 2.:
                     self.cancel('audio_error', '音频节点失联，任务已停车')
                 return
-            if station_tour.hold(now) or station_tour.released != self.queue.index:
+            if self.duplex_control or station_hold or station_tour.released != self.queue.index:
+                return
+        if self.duplex_control and self.queue.state == 'audio_settling':
+            if station_hold or station_tour.released != self.queue.index:
                 return
         if not self.standing(now):
             return
         w = self.queue.route[self.queue.index]
+        if self.queue.state == 'settling' and self.duplex_control:
+            self.queue.state = 'playing'
+            self.hold_deadline = None
+            self.message = f'航点 {self.queue.index+1} 已停稳，等待 Duplex 放行'
+            self.publish()
+            return
         if self.queue.state == 'settling' and w.get('audio'):
             if station_tour is not None:
                 self.queue.state = 'playing'
@@ -428,8 +528,18 @@ class WaypointManager(Node):
                     self.cancel('dispatch_error', f'下一航点失败，任务已停车：{exc}')
             else:
                 self.active_goal = None
+                self.terminal_stamp = token
+                self.duplex_owner = None
                 self.message = '全部航点及音频已完成，机器人保持停车'
                 self.publish()
+
+    def audio_finished(self, now):
+        self.audio_request = None
+        self.queue.state = 'audio_settling'
+        self.stable_since = None
+        self.hold_deadline = now + 10.
+        self.message = f'航点 {self.queue.index+1} 播放完成，准备下一点'
+        self.publish()
 
     def on_audio(self, msg):
         try:
@@ -443,12 +553,7 @@ class WaypointManager(Node):
                     or event.get('token') != self.queue.token):
                 return
             if event.get('event') == 'finished':
-                self.audio_request = None
-                self.queue.state = 'audio_settling'
-                self.stable_since = None
-                self.hold_deadline = time.monotonic()+10.
-                self.message = f'航点 {self.queue.index+1} 播放完成，准备下一点'
-                self.publish()
+                self.audio_finished(time.monotonic())
             elif event.get('event') in ('error', 'stopped'):
                 self.cancel('audio_error', '音频未完成，任务已停车：'+str(event.get('message', '播放中断')))
         except (ValueError, TypeError):
@@ -469,6 +574,8 @@ class WaypointManager(Node):
         own = any(stamp_key(msg.header.stamp)==key and msg.pose==pose for key,pose in self.owned_goals)
         if self.queue.active and not own:
             self.stop_audio()
+            self.terminal_stamp = self.queue.token
+            self.duplex_owner = None
             self.queue.cancel('single_goal')
             self._mission_token = None
             self.active_goal = None
@@ -519,6 +626,9 @@ class WaypointManager(Node):
 
     def cancel(self, state, message):
         self.stop_audio()
+        if self.queue.active:
+            self.terminal_stamp = self.queue.token
+        self.duplex_owner = None
         self.queue.cancel(state)
         self._mission_token = None
         self.active_goal = None
@@ -526,23 +636,27 @@ class WaypointManager(Node):
         self.message = message
         self.publish()
 
-    def action(self, name, response):
+    def action(self, name, response, *, owner=None):
         started_here = False
         try:
             if name == 'start':
+                if self.duplex_control and owner is None:
+                    raise ValueError('请通过当前 Duplex 会话开始导览。')
                 if self.queue.active:
                     raise ValueError('任务已在执行')
                 if self.bridge_disabled:
                     raise ValueError('速度桥已停用，请重新启动导航后执行')
                 # Validate TF before committing the task or publishing a goal.
                 self.tf.lookup_transform(self.frame, self.cfg['topics']['base_frame'], rclpy.time.Time())
-                if not self.continuous:
+                if not self.continuous and not self.duplex_control:
                     for filename in {w.get('audio', '') for w in self.queue.draft} - {''}:
                         audio_duration(filename)
                         if time.monotonic()-self.audio_ready_time > 2.:
                             raise ValueError('音频节点未就绪，请检查导航启动日志')
                 self.queue.replace([self.support(w) for w in self.queue.draft])
                 self.queue.start()
+                self.duplex_owner = owner
+                self.terminal_stamp = None
                 self.route_ids = list(range(len(self.queue.route)))
                 self.skipped_ids.clear()
                 started_here = True
@@ -570,12 +684,18 @@ class WaypointManager(Node):
         return response
 
     def publish(self):
+        snapshot = (self.queue.draft, self.queue.active)
+        if self._draft_snapshot != snapshot:
+            self._draft_snapshot = deepcopy(snapshot)
+            self.draft_revision = uuid.uuid4().hex
         self.state_pub.publish(String(data=json.dumps(dict(
             state=self.queue.state, active=self.queue.active, index=self.queue.index,
             waypoints=self.queue.draft, message=self.message, file=self.filename(),
             continuous=self.continuous,
             token=self.queue.token if self.station_tour is not None else self._mission_token, route=self.queue.route,
             route_ids=self.route_ids, skipped_ids=sorted(self.skipped_ids),
+            draft_revision=self.draft_revision, duplex_control=self.duplex_control,
+            duplex_owner=self.duplex_owner, terminal_stamp=self.terminal_stamp,
             tour_enabled=self.cfg.get('tour', {}).get('enabled', False),
             waypoint_align_heading=self.cfg.get('mission', {}).get('waypoint_align_heading', True),
             waypoint_yaw_tolerance=self.cfg.get('mission', {}).get('waypoint_yaw_tolerance', math.radians(10)),

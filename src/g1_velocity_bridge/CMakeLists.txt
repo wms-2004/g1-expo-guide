@@ -19,6 +19,12 @@ find_library(DDS_LIB ddsc PATHS "${SDK_DDS_LIB}" NO_DEFAULT_PATH REQUIRED)
 find_library(DDSXX_LIB ddscxx PATHS "${SDK_DDS_LIB}" NO_DEFAULT_PATH REQUIRED)
 add_executable(nav_velocity_bridge src/bridge.cpp)
 add_executable(nav_waypoint_audio src/audio.cpp)
+add_executable(nav_duplex_pcm_audio src/duplex_audio.cpp)
+target_include_directories(nav_duplex_pcm_audio PRIVATE include "${UNITREE_SDK2_ROOT}/include"
+  "${UNITREE_SDK2_ROOT}/thirdparty/include" "${UNITREE_SDK2_ROOT}/thirdparty/include/ddscxx")
+target_link_libraries(nav_duplex_pcm_audio ${SDK_LIB} ${DDSXX_LIB} ${DDS_LIB} Threads::Threads nlohmann_json::nlohmann_json)
+target_link_options(nav_duplex_pcm_audio PRIVATE "-Wl,--disable-new-dtags")
+set_target_properties(nav_duplex_pcm_audio PROPERTIES INSTALL_RPATH "${SDK_DDS_LIB}")
 target_include_directories(nav_waypoint_audio PRIVATE include "${UNITREE_SDK2_ROOT}/include"
   "${UNITREE_SDK2_ROOT}/thirdparty/include" "${UNITREE_SDK2_ROOT}/thirdparty/include/ddscxx")
 ament_target_dependencies(nav_waypoint_audio rclcpp std_msgs)
@@ -33,7 +39,7 @@ target_link_libraries(nav_velocity_bridge ${SDK_LIB} ${DDSXX_LIB} ${DDS_LIB} Thr
 # SDK's ddscxx/ddsc pair together in this executable, without changing ROS.
 target_link_options(nav_velocity_bridge PRIVATE "-Wl,--disable-new-dtags")
 set_target_properties(nav_velocity_bridge PROPERTIES INSTALL_RPATH "${SDK_DDS_LIB}")
-install(TARGETS nav_velocity_bridge nav_waypoint_audio DESTINATION lib/${PROJECT_NAME})
+install(TARGETS nav_velocity_bridge nav_waypoint_audio nav_duplex_pcm_audio DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 if(BUILD_TESTING)
   enable_testing()

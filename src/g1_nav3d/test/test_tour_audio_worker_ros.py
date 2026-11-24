@@ -31,7 +31,9 @@ def test_real_dry_speaker_stop_ack_precedes_new_reply_and_next_stops_reply(tmp_p
         def synthesize(self,text,cancelled):return str(file)
         def chat(self,messages,cancelled,on_text):return '测试回答。',[]
     monkeypatch.setattr(module,'MiniMaxClient',Cloud)
-    process=subprocess.Popen([binary,'--ros-args','-p','dry_run:=true'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    log=tmp_path/'speaker.log'
+    with log.open('w') as stream:
+        process=subprocess.Popen([binary,'--ros-args','-p','dry_run:=true'],stdout=stream,stderr=subprocess.STDOUT)
     rclpy.init();node=module.TourNode();io=rclpy.create_node('tour_audio_worker_test')
     ex=SingleThreadedExecutor();ex.add_node(node);ex.add_node(io)
     audio,commands,output=[],[],[]
@@ -44,19 +46,25 @@ def test_real_dry_speaker_stop_ack_precedes_new_reply_and_next_stops_reply(tmp_p
     active=dict(active=True,token=123,index=0,route_ids=[0,1],tour_enabled=True,
                 route=[dict(name='展厅',narration='欢迎来到展厅。',audio=''),dict(name='下一厅',narration='',audio='')])
     navigation=dict(stamp=123,index=0,active=True,arrived=True,enabled=True)
+    heartbeat_at=0.
     def spin(seconds):
+        nonlocal heartbeat_at
         end=time.monotonic()+seconds
         while time.monotonic()<end:
-            meta.publish(String(data=json.dumps(active)));nav.publish(String(data=json.dumps(navigation)))
+            now=time.monotonic()
+            if now>=heartbeat_at:
+                meta.publish(String(data=json.dumps(active)))
+                nav.publish(String(data=json.dumps(navigation)))
+                heartbeat_at=now+.05
             ex.spin_once(timeout_sec=.015)
     def wait(predicate):
         end=time.monotonic()+5.
-        while time.monotonic()<end and not predicate():spin(.03)
-        assert predicate(),(audio,output)
+        while time.monotonic()<end and not predicate() and process.poll() is None:spin(.03)
+        assert predicate(),(audio[-10:],output,node.player,log.read_text())
     try:
         # Discover the real worker before allowing the synthetic arrival.
         navigation['arrived']=False
-        wait(lambda:any(e.get('event')=='ready' for e in audio))
+        wait(lambda:node.audio.get_subscription_count()>0 and any(e.get('event')=='ready' for e in audio))
         navigation['arrived']=True
         wait(lambda:any(e.get('event')=='playing' for e in audio))
         first=next(e['request_id'] for e in audio if e.get('event')=='playing')

@@ -29,7 +29,8 @@ def token(stamp):
 
 class MissionHarness:
     """Exercise ROS subscriptions and timers instead of calling callbacks."""
-    def __init__(self, tmp_path, monkeypatch, dwell_seconds=0., align_heading=False, tour_enabled=False, asr_backend='unitree', wake_enabled=False):
+    def __init__(self, tmp_path, monkeypatch, dwell_seconds=0., align_heading=False, tour_enabled=False,
+                 asr_backend='unitree', wake_enabled=False, *, continuous=True, duplex_control=False):
         import rclpy
         from geometry_msgs.msg import PoseStamped, TransformStamped, Twist
         from nav_msgs.msg import Odometry, Path
@@ -60,6 +61,7 @@ class MissionHarness:
         cfg['planner']['replan_period'] = .15
         cfg['mission']['waypoint_dwell_seconds'] = dwell_seconds
         cfg['mission']['waypoint_align_heading'] = align_heading
+        cfg['mission']['continuous'] = continuous
         cfg['tour']['enabled'] = tour_enabled
         cfg['tour']['asr_backend'] = asr_backend  # Default legacy fixture injects official text, no live microphone.
         cfg['tour']['wake_word_enabled'] = wake_enabled
@@ -75,7 +77,8 @@ class MissionHarness:
         monkeypatch.setattr(planning, 'plan_path', count)
         rclpy.init(args=['--ros-args', '-p', f'map_file:={tmp_path}/map.yaml',
                         '-p', f'config_file:={cfg_file}',
-                        '-p', f'mission_file:={tmp_path}/mission.yaml'])
+                        '-p', f'mission_file:={tmp_path}/mission.yaml',
+                        '-p', f'duplex_control:={str(duplex_control).lower()}'])
         self.planner = planning.Planner3D()
         self.controller = Controller3D()
         self.manager = WaypointManager()
@@ -118,6 +121,7 @@ class MissionHarness:
         self.reached_pub = self.io.create_publisher(PoseStamped, '/nav3d/goal_reached', 10)
         self.passed_pub = self.io.create_publisher(String, '/nav3d/waypoint_passed', 10)
         self.odom_pub = self.io.create_publisher(Odometry, '/nav/odom', qos_profile_sensor_data)
+        self.hardware_pub = None if continuous else self.io.create_publisher(Twist, '/nav/hardware_cmd_vel', 10)
         self.obstacle_pub = self.io.create_publisher(PointCloud2, '/nav/obstacles', qos_profile_sensor_data)
         self.cloud_pub = self.io.create_publisher(PointCloud2, '/cloud_registered', qos_profile_sensor_data)
         self.spin(.5)
@@ -147,6 +151,8 @@ class MissionHarness:
             odom.pose.pose.orientation.w = math.cos(self.yaw / 2)
             odom.twist.twist.linear.x, odom.twist.twist.linear.y, odom.twist.twist.angular.z = map(float, self.velocity)
             self.odom_pub.publish(odom)
+            if self.hardware_pub is not None:
+                self.hardware_pub.publish(odom.twist.twist)
         self.obstacle_pub.publish(self.create_cloud(
             self.Header(frame_id='nav_base', stamp=stamp), self.obstacles))
         self.cloud_pub.publish(self.create_cloud(
@@ -450,7 +456,7 @@ def test_saved_heading_at_every_station_precedes_dwell_and_final_receipt(tmp_pat
         h.yaw=-.2;h.pose[0]=7.3;h.spin(.2)
         assert h.states[-1]=='waypoint_dwell' and not h.reached
         assert h.controller._mission_dwell_until==deadline
-        h.wait(lambda:h.manager.queue.state=='completed')
+        h.wait(lambda: h.manager.queue.state == 'completed' and h.reached)
         assert len(h.reached)==1 and h.reached[0].pose==request.poses[-1].pose
         assert h.commands[-1].linear.x==h.commands[-1].angular.z==0.
         assert all(c.linear.x==c.angular.z==0. for c in h.commands[start:])

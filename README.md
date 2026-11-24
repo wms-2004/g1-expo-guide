@@ -22,6 +22,25 @@
 可在多层建筑（含楼梯、坡道）环境中自主规划路径、绕开障碍物，并在到达预设站点时
 播放对应的展品讲解音频，用于展厅自动巡讲解航。
 
+## Duplex 语音联调
+
+演示主机使用 Duplex Demo 的 `g1-integration` 分支。首轮由浏览器收放音，PC2 的 `nav3d_duplex_bridge` 经 WSS 交换航点状态和控制请求。在 PC2 的 ROS 2 Python 环境安装 `websockets==16.0`，把 `DUPLEX_ROBOT_URL` 指向主机的 `/api/robot/navigation`，并给两侧配置同一个 `DUPLEX_ROBOT_TOKEN`。[Duplex 主机配置与两站验收](https://gitee.com/zszp/duplex-guide-demo/blob/g1-integration/README.md#L44)
+
+在独立联调环境加载展厅的地图、定位 PCD、导航参数和任务 YAML。联调配置开启 `tour.enabled`，`mission.continuous` 沿用现场值。每个讲解站填写 `narration`。用下列参数启动候选链路，现场核对完毕后再按原操作流程使能运动。
+
+```bash
+ros2 launch g1_nav3d navigation_ui.launch.py \
+  map:="$G1_NAV_MAP" pcd:="$G1_LOCALIZATION_PCD" \
+  config_file:="$G1_EXPO_CONFIG" mission_file:="$G1_EXPO_MISSION" \
+  tour_backend:=duplex auto_enable_motion:=false
+```
+
+- 连续航点由控制器判断到站和停留。逐站由航点管理器确认停稳，收到当站放行后再确认站稳，然后下发下一目标。逐站联调支持顺序放行和取消任务。
+- `tour_backend:=legacy` 启动原语音节点。现场回退先停止并确认机身停稳，再使用归档的固定播报入口。
+- `nav_duplex_pcm_audio --dry-run` 用于无界面软件台架。G1 机身麦克风、回声和实际播完回执须在现场静止联调时核对。
+
+展厅现场启用前，按 PC2 归档核对 `nav3d-fixed.launch.py` 的覆盖配置、任务下发和原 `START` 预检入口。上面的通用启动命令用于两站联调。
+
 ## 主要特性
 
 - **激光雷达建图** — 基于 Livox MID360 + FAST-LIO，IMU 融合里程计；

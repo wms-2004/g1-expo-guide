@@ -10,7 +10,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -24,6 +24,7 @@ def generate_launch_description():
     vgl = '/usr/NX/scripts/vgl/vglrun'
     gpu_prefix = f'{vgl} -d egl -c proxy' \
         if os.environ.get('DISPLAY','').startswith(':100') and os.access(vgl,os.X_OK) else ''
+    duplex = PythonExpression(["'", LaunchConfiguration('tour_backend'), "' == 'duplex'"])
     return LaunchDescription([
         DeclareLaunchArgument('map', description='3D 体素图 .yaml(由 tools/build_map.py 生成)'),
         DeclareLaunchArgument('config_file', default_value=cfg),
@@ -43,6 +44,7 @@ def generate_launch_description():
                               description='起 RViz 地图编辑节点(Publish Point 划禁行/挖空)'),
         DeclareLaunchArgument('waypoint_panel', default_value=LaunchConfiguration('rviz')),
         DeclareLaunchArgument('audio_dry_run', default_value='true'),
+        DeclareLaunchArgument('tour_backend', default_value='legacy', choices=['legacy', 'duplex']),
         DeclareLaunchArgument('network_interface', default_value='eth0'),
         DeclareLaunchArgument('mission_file', default_value=os.path.expanduser('~/nav_ws/missions/waypoints.yaml'),
                               description='任务约束 YAML(必经点 waypoints + 禁行区 blocked_zones)'),
@@ -59,6 +61,7 @@ def generate_launch_description():
              output='screen'),
         Node(package='g1_nav3d', executable='nav3d_waypoints', name='nav3d_waypoints',
              parameters=[{'accept_clicks': ParameterValue(PythonExpression(["'", LaunchConfiguration('edit'), "' != 'true'"]), value_type=bool),
+                          'duplex_control': ParameterValue(duplex, value_type=bool),
                           'config_file': LaunchConfiguration('config_file'),
                           'map_file': LaunchConfiguration('map'),
                           'mission_file': LaunchConfiguration('mission_file'),
@@ -68,14 +71,19 @@ def generate_launch_description():
                           'use_sim_time': LaunchConfiguration('use_sim_time')}],
              condition=IfCondition(LaunchConfiguration('waypoint_panel')), output='screen'),
         Node(package='g1_velocity_bridge', executable='nav_waypoint_audio', name='nav_waypoint_audio',
+             condition=UnlessCondition(duplex),
              parameters=[{'dry_run': ParameterValue(LaunchConfiguration('audio_dry_run'), value_type=bool),
                           'network_interface': LaunchConfiguration('network_interface')}], output='screen'),
         Node(package='g1_nav3d', executable='nav3d_asr', name='nav3d_asr',
+             condition=UnlessCondition(duplex),
              parameters=[{'config_file': LaunchConfiguration('config_file'),
                           'capture_enabled': ParameterValue(PythonExpression(["'", LaunchConfiguration('audio_dry_run'), "' != 'true'"]), value_type=bool)}], output='screen'),
         Node(package='g1_nav3d', executable='nav3d_tour', name='nav3d_tour',
+             condition=UnlessCondition(duplex),
              parameters=[{'config_file': LaunchConfiguration('config_file'),
                           'use_sim_time': LaunchConfiguration('use_sim_time')}], output='screen'),
+        Node(package='g1_nav3d', executable='nav3d_duplex_bridge', name='nav3d_duplex_bridge',
+             condition=IfCondition(duplex), output='screen'),
         Node(package='g1_nav3d', executable='nav3d_controller', name='nav3d_controller',
              parameters=[{'config_file': LaunchConfiguration('config_file'),
                           'map_file': LaunchConfiguration('map'),

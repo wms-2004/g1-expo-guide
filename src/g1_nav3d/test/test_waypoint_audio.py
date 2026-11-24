@@ -71,6 +71,7 @@ def manager(tmp_path, monkeypatch):
     goal = PoseStamped(); goal.header.frame_id='map'; goal.header.stamp.sec=1
     audio=[]; dispatched=[]; cancels=[]
     node = SimpleNamespace(queue=queue,frame='map',active_goal=goal,audio_request=None,
+        duplex_control=False,duplex_owner=None,terminal_stamp=None,
         continuous=False,_mission_token=None,cfg={'mission':{'waypoint_dwell_seconds':0.}},
         velocity=np.zeros(3),hardware_velocity=np.zeros(3),velocity_time=10.,hardware_time=10.,
         stationary=StationaryObserver(),
@@ -78,7 +79,7 @@ def manager(tmp_path, monkeypatch):
         audio_pub=SimpleNamespace(publish=lambda m:audio.append(json.loads(m.data))),
         cancel_pub=SimpleNamespace(publish=cancels.append),publish=lambda:None,
         dispatch=lambda:dispatched.append(queue.index))
-    for name in ('on_reached','standing','tick','on_audio','cancel','stop_audio','on_velocity','on_hardware'):
+    for name in ('on_reached','standing','tick','audio_finished','on_audio','cancel','stop_audio','on_velocity','on_hardware'):
         setattr(node,name,MethodType(getattr(WaypointManager,name),node))
     def tick(delta=0.):
         end = clock[0]+delta
