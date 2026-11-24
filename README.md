@@ -41,6 +41,14 @@ ros2 launch g1_nav3d navigation_ui.launch.py \
 
 展厅现场启用前，按 PC2 归档核对 `nav3d-fixed.launch.py` 的覆盖配置、任务下发和原 `START` 预检入口。上面的通用启动命令用于两站联调。
 
+### 展厅 13 站与返程
+
+将 PC2 归档中的 `waypoints-preview.yaml` 复制为 Duplex 任务，保留 S、A1 至 F2 的 13 个播报站和末尾的 `S前等待点`。各播报站沿用原文字讲稿，填在 `narration`。末点按原名称识别为导航终点，坐标和朝向沿用现场任务。
+
+收到 F2 当前讲解的完整播放回执后，程序使用既有导航桥自动驶往 `S前等待点`。返程和到点时无自动播报，收到当前返程航点的停稳和完成回执后结束导览。首次现场验收请对照 `tour_return_departure`、实际停稳以及 `tour_ended`，并复核 F2 插话打断后保持停留、续讲播完才返程。
+
+浏览器或机身收放音都使用新版主机补丁 `tools/duplex-host-body-audio.patch`。在干净的 Duplex `g1-integration` 基线 `5cdd6c4` 上应用，步骤见下节。
+
 ### G1 机身音频实测
 
 浏览器可以关闭。PC2 负责组播收音、回声消除、SDK 播放和导航，Duplex 主机运行会话服务和 Node.js 24 无界面客户端。先禁用运动验证机身收放音，再实走两站。

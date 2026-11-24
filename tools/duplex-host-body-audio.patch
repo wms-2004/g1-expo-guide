@@ -206,8 +206,47 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
 +        if kind == 'tail_elapsed':
 +            payload['tail_ms'] = tail_ms
 +        self.session.emit('local.robot_playback', payload)
+diff --git a/robot_navigation.py b/robot_navigation.py
+index 0c491e10265730bac9fdd01e6ffb4108437a466a..3d77c7ffe0c80ae5c78bdd3e6bd9240047f03752 100644
+--- a/robot_navigation.py
++++ b/robot_navigation.py
+@@ -21,6 +21,7 @@ def route_from_snapshot(snapshot):
+     if not isinstance(draft, list) or not 0 < len(draft) <= 500:
+         raise ValueError('请先在 ROS 2 航点管理器中加载导览路线。')
+     stations = []
++    route = {'stations': stations}
+     for index, waypoint in enumerate(draft):
+         if not isinstance(waypoint, dict):
+             raise ValueError('ROS 2 返回的站点资料无效。')
+@@ -29,14 +30,24 @@ def route_from_snapshot(snapshot):
+             raise ValueError('ROS 2 返回的站名或讲稿无效。')
+         # A row identifies this visit even when two waypoints use the same name or pose.
+         station = name.strip() or f'第 {index + 1} 站'
++        station_id = f'wp-{index}'
++        navigation_only = waypoint.get('navigation_only', False)
++        if type(navigation_only) is not bool:
++            raise ValueError('ROS 2 返程航点标记无效。')
++        if navigation_only:
++            if not index or index != len(draft) - 1:
++                raise ValueError('返程等待点必须在至少一个播报站之后，并且是路线最后一个航点。')
++            route['return_station_id'] = station_id
++            stations.append(dict(id=station_id, station=station))
++            continue
+         narration = narration.strip()
+         if not narration and waypoint.get('has_audio'):
+             raise ValueError(f'航点“{station}”仅有机身音频文件，当前桥接请为该站补充文字讲稿。')
+-        stations.append(dict(id=f'wp-{index}', version=snapshot['draft_revision'], station=station,
++        stations.append(dict(id=station_id, version=snapshot['draft_revision'], station=station,
+                              instruction=('请根据本站提供的资料自然讲解。' if narration else
+                                           '本站只有停留安排，请用一句话说明，等待游客下一步指示。'),
+                              facts=narration or '本站为停留航点，没有展品讲稿。'))
+-    return {'stations': stations}
++    return route
+
+
+ class RobotNavigationHub:
 diff --git a/server.py b/server.py
-index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161e314c123 100644
+index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b05210f619 100644
 --- a/server.py
 +++ b/server.py
 @@ -46,7 +46,7 @@ from tour_arrival_wait import TourArrivalGreeting, TourArrivalWait
@@ -230,7 +269,18 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
      def emit(self, event_type, payload):
          if event_type == 'local.tour_departing':
              self._release_alignments('station_departed')
-@@ -1609,6 +1613,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1112,7 +1116,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                              "即使此前你已邀请游客提问，收到具体问题时仍须调用。"
+                              "暂停、继续、闲聊不应当调用答疑工具。")
+             if self.config.get('enable_tour'):
+-                if arrival.get('started') and self.tour.state.snapshot().station_index < len(self.tour.state.snapshot().stations) - 1:
++                state = self.tour.state.snapshot()
++                if (arrival.get('started') and state.station_index < len(state.stations) - 1
++                        and not self.tour.state.return_follows()):
+                     guide_instructions += ('本站尚未完整讲完。游客明确要去下一站时必须调用 request_next_station，'
+                         '随后询问是否确定跳过本站剩余讲解，等待下一轮明确确认。首次请求不能直接出发，'
+                         '即使游客首次说确定也要先询问。按完整一句的最终意图判断。'
+@@ -1609,6 +1615,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              if prompt.result is not None:
                  return {**copy.deepcopy(prompt.result), 'already_requested': True}
              try:
@@ -238,7 +288,33 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
                  prompt.verify(proof)
                  if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or
                          self.tour.state.snapshot().phase != 'waiting_start' or self.tour_input_active or
-@@ -2220,6 +2225,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1715,6 +1722,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 raise StationBindingError('next_not_available','当前没有可前往下一站的有效本站介绍，请按实际阶段回应。')
+             if state.station_index >= len(state.stations)-1:
+                 raise StationBindingError('last_station','已经是最后一站，没有下一站；可以继续提问。')
++            if self.tour.state.return_follows() and not arrival.get('completed'):
++                raise StationBindingError('last_station', '已经是最后一个播报站，讲解播完后程序会自动返程。')
+             logical='go_to_next_station' if arrival.get('completed') else 'request_skip_station'
+             self.trace_transport('action_context_enforced',wire_name=REQUEST_NEXT_TOOL['name'],logical_name=logical,
+                 call_question_id=context['question_id'],**asdict(source))
+@@ -2024,10 +2033,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+     def _tour_arrived(self, state):
+         # Physical arrival is committed by TourController before this callback.
+         # Preparing tools and sending speech require a separate playback receipt.
+-        if (self.tour_arrival_info or self.tour_arrival_error or self.tour_arrival_context or
+-                state['tour_id'] != self.tour.id or state['navigation_id'] != self.tour.request.navigation_id or
++        if (state['tour_id'] != self.tour.id or state['navigation_id'] != self.tour.request.navigation_id or
+                 state['phase'] != 'at_station'):
+             return
++        if state['current_station']['id'] == self.tour.state.return_station_id:
++            self._finish_tour_return(state)
++            return
++        if self.tour_arrival_info or self.tour_arrival_error or self.tour_arrival_context:
++            return
+         with self.state_lock:
+             travel = self._travel_active()
+             if travel and travel.action == 'resume' and travel.navigation_id == state['navigation_id']:
+@@ -2220,6 +2233,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                  if self._pending_confirmation():
                      raise ValueError('正在确认是否跳过本站或结束导览，不能将本轮讲解标记为完成。')
                  try:
@@ -246,7 +322,105 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
                      changed = self.tour_progress.complete(arrival_id, proof)
                  except ValueError:
                      self.trace_transport('tour_completion_rejected', arrival_id=arrival_id,
-@@ -2476,6 +2482,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2239,6 +2253,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                  response_id=proof['response_id'], run_id=proof['run_id'], phase=state['phase'],
+                                  unlabelled_audio_chunks=self.tour_progress.responses[proof['response_id']].get('unlabelled_audio_chunks', 0))
+             self.emit('local.tour_completed', info)
++            if state['phase'] == 'waiting_next' and self.tour.state.return_follows():
++                departure_state = self._start_tour_return(arrival)
++                if departure_state is not None:
++                    info['state'] = departure_state
++                return info
+             # Do not announce over an interaction that has already started.
+             with self.state_lock:
+                 quiet = not self.tour_input_active and not self.tour_reply_pending and not self.tour_responses
+@@ -2251,6 +2270,55 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                state['phase'] == 'waiting_next' else '本站介绍完啦，你还可以继续提问。')
+             return info
+
++    def _start_tour_return(self, arrival):
++        # Caller owns the tour lock and has verified the last station's playback.
++        with self.state_lock:
++            if (self.tour_input_active or self.tour_reply_pending or self.tour_responses or self.tour_arrival_wait.tools
++                    or self._pending_confirmation() or self.closed.is_set() or self.close_requested.is_set()
++                    or self.tour.closed or self.tour.error or not self.tour_progress.can_depart()):
++                self.trace_transport('tour_return_held', navigation_id=arrival['navigation_id'],
++                                     reason='interaction_or_session')
++                return None
++            context = {'session_id': self.id, 'tour_id': self.tour.id, 'arrival_id': arrival['id'],
++                       'navigation_id': arrival['navigation_id'], 'departure_reason': 'return'}
++            self._retire_departing_visit(arrival)
++        self.emit('local.tour_departing', context)
++        result = self.tour.next_station(arrival['navigation_id'])
++        self.trace_transport('tour_return_departure', arrival_id=arrival['id'],
++                             previous_navigation_id=arrival['navigation_id'],
++                             navigation_id=self.tour.state.snapshot().navigation_id, ok=result['ok'])
++        self._update_return_instructions()
++        return self.tour.snapshot()
++
++    def _finish_tour_return(self, arrived):
++        station_id = arrived['current_station']['id']
++        navigation_id = arrived['navigation_id']
++        if self.closed.is_set() or self.close_requested.is_set():
++            return
++        try:
++            state = self.tour.complete_return(station_id, navigation_id)
++        except ValueError as exc:
++            self.trace_transport('tour_return_failed', navigation_id=navigation_id, detail=str(exc))
++            return
++        with self.state_lock:
++            travel = self._travel_active()
++            if travel and travel.navigation_id == navigation_id and travel.cancel('return_completed'):
++                self._publish_travel_confirmation()
++        self.tour.close()
++        self.emit('local.tour_ended', {'session_id': self.id, 'tour_id': self.tour.id,
++                   'station_id': station_id, 'navigation_id': navigation_id, 'state': state,
++                   'ending_scope': 'return'})
++        self.trace_transport('tour_ended', navigation_id=navigation_id, station_id=station_id,
++                             ending_scope='return', voice_session_kept=True)
++        self._update_return_instructions()
++
++    def _update_return_instructions(self):
++        try:
++            self._send_update_payload({'type': 'session.update', 'session': {
++                'instructions': self._instructions(), 'tools': self._configured_tools()}})
++        except Exception as exc:
++            self.trace_transport('tour_return_context_failed', error_type=type(exc).__name__)
++
+     def _publish_departure_prompt(self):
+         info = {'session_id': self.id, 'tour_id': self.tour.id, **self.tour_departure_prompt.snapshot()}
+         self.emit('local.tour_departure_prompt', info)
+@@ -2393,7 +2461,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             arrival, state = self.guide_arrival, self.tour.state.snapshot()
+             if (not arrival or arrival['id'] != expected_arrival_id or not arrival.get('started') or
+                     arrival.get('completed') or state.phase != 'at_station' or self.tour.error or
+-                    state.station_index == len(state.stations) - 1 or self.tour_input_active):
++                    state.station_index == len(state.stations) - 1 or self.tour.state.return_follows()
++                    or self.tour_input_active):
+                 return {'ok': False, 'error': '当前不处于可申请跳过的未完成站点。'}
+             previous = self.tour_skip_confirmation
+             if self.tour_end_confirmation and self.tour_end_confirmation.cancel('new_next_station_request'):
+@@ -2460,6 +2529,19 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     '以上待出发状态只描述本轮工具后的回复阶段。后续程序若已反馈 moving 或正在前往，说明提示已经播完并出发；再次同意只按最新状态说明正在前往，不再说仍在本站等出发提示。'
+                     '若这句提示被打断或播放失败，本次出发取消，先处理游客发言。之后只有游客新一轮明确要求时重新调用 request_next_station；尚未讲完的本站需重新询问跳过。'}
+
++    def _retire_departing_visit(self, arrival, *, skip=None):
++        self.tour_visit_history.append({'arrival': copy.deepcopy(arrival),
++            'outcome': 'skipped' if skip else 'completed',
++            'skip': {**skip.snapshot(), 'checkpoint': copy.deepcopy(skip.checkpoint)} if skip else None,
++            'completion': None if skip else copy.deepcopy(self.tour_progress.receipt)})
++        self.guide_pending_resume = self.guide_resume_waiter = None
++        self.guide_resume_ready.set()
++        self.guide_arrival = None
++        self.tour_arrival_info = self.tour_arrival_error = None
++        self.tour_arrival_context = self.tour_arrival_published = None
++        self.tour_arrival_wait.clear()
++        self.tour_progress.retire()
++
+     def _next_tour_station(self, expected_arrival_id, auto_proof=None, skip_request_id=None, request_context=None):
+         with self.tour.lock:
+             with self.state_lock:
+@@ -2476,6 +2558,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      if prompt.result is not None:
                          return {**copy.deepcopy(prompt.result), 'already_requested': True}
                      try:
@@ -254,7 +428,26 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
                          prompt.verify(auto_proof.get('proof') or {})
                      except ValueError as exc:
                          if prompt.status == 'cancelled':
-@@ -3184,8 +3191,10 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -2546,17 +2629,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     scheduled_seconds=auto_proof['proof']['scheduled_seconds'])
+                 prompt.status = 'departed'
+                 self._publish_departure_prompt()
+-                self.tour_visit_history.append({'arrival': copy.deepcopy(arrival),
+-                    'outcome': 'skipped' if skipping else 'completed',
+-                    'skip': {**skip.snapshot(), 'checkpoint': copy.deepcopy(skip.checkpoint)} if skipping else None,
+-                    'completion': None if skipping else copy.deepcopy(self.tour_progress.receipt)})
+-                self.guide_pending_resume = self.guide_resume_waiter = None
+-                self.guide_resume_ready.set()
+-                self.guide_arrival = None
+-                self.tour_arrival_info = self.tour_arrival_error = None
+-                self.tour_arrival_context = self.tour_arrival_published = None
+-                self.tour_arrival_wait.clear()
+-                self.tour_progress.retire()
++                self._retire_departing_visit(arrival, skip=skip if skipping else None)
+             # Browser retires old playback and callbacks before any new-station event.
+             self.emit('local.tour_departing', context)
+             result = (self.tour.skip_station(arrival['material']['id'], context['navigation_id']) if skipping else
+@@ -3184,8 +3257,10 @@ class Handler(SimpleHTTPRequestHandler):
                          "file_tools": not bool(getattr(self.server, 'lan_access', None))})
          elif parsed.path == '/api/robot/status':
              hub = getattr(self.server, 'robot_navigation', None)
@@ -266,7 +459,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
          elif parsed.path in ('/api/audio_ws', '/api/network/ws'):
              try:
                  self._audio_websocket(parsed)
-@@ -3328,7 +3337,7 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3328,7 +3403,7 @@ class Handler(SimpleHTTPRequestHandler):
                  (resume_orchestration != 'client' and not data.get('enable_tour'))):
              raise ValueError('续讲编排模式需要启用多站点导览。')
          if audio_backend not in ('browser', 'robot') or (audio_backend == 'robot' and navigation_backend != 'ros2'):
@@ -275,7 +468,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
          if navigation_backend == 'ros2':
              hub = getattr(self.server, 'robot_navigation', None)
              if not data.get('enable_tour') or hub is None:
-@@ -3339,7 +3348,9 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3339,7 +3414,9 @@ class Handler(SimpleHTTPRequestHandler):
                  if audio_backend == 'robot':
                      media_hub = getattr(self.server, 'robot_audio', None)
                      if not media_hub or data.get('output_format', DEFAULT_OUTPUT_FORMAT) != DEFAULT_OUTPUT_FORMAT:
@@ -286,7 +479,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
                      media = media_hub.claim()
                  session = STATE.create(data, navigation_setup=setup, robot_audio=media)
              except Exception:
-@@ -3860,8 +3871,13 @@ def main():
+@@ -3860,8 +3937,13 @@ def main():
      parser.add_argument("--lan-access-file", default=str(Path(__file__).with_name('.local') / 'lan-access-code.txt'))
      parser.add_argument("--lan-cert", help="Optional PEM server certificate for direct LAN HTTPS")
      parser.add_argument("--lan-key", help="PEM private key paired with --lan-cert")
@@ -300,7 +493,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
      if bool(args.lan_cert) != bool(args.lan_key):
          parser.error('--lan-cert and --lan-key must be supplied together')
      if args.lan_cert and not args.lan_host:
-@@ -3875,9 +3891,11 @@ def main():
+@@ -3875,9 +3957,11 @@ def main():
      handler = functools.partial(Handler, directory=args.static_dir)
      with ExitStack() as stack:
          server = stack.enter_context(QuietThreadingHTTPServer((args.host, args.port), handler))
@@ -313,7 +506,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
          if args.lan_host:
              host = ipaddress.IPv4Address(args.lan_host)
              if host.is_unspecified or host.is_loopback or not host.is_private:
-@@ -3895,6 +3913,8 @@ def main():
+@@ -3895,6 +3979,8 @@ def main():
                  if robot_token and scheme == 'https':
                      listener.robot_navigation = server.robot_navigation
                      listener.robot_token = robot_token
@@ -322,6 +515,24 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161
                  threading.Thread(target=listener.serve_forever, daemon=True).start()
                  stack.callback(listener.shutdown)
                  print(f'LAN / NAS target: {scheme}://{host}:{listener.server_port}/', flush=True)
+diff --git a/static/app.js b/static/app.js
+index 817c6e9a00dc66b45b0008eb3e21a835000e4572..6c4b14608c7184f7c390cdf2c0e1a9c7e695dfd2 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -3329,6 +3329,13 @@ function observeTourArrival(info) {
+   catch (error) { document.querySelector('#tourArrivalHint').textContent = error.message; }
+ }
+ function observeTourEnded(info) {
++  if (info?.ending_scope === 'return') {
++    if (!tourState || info.session_id !== sessionId || info.tour_id !== tourState.tour_id ||
++        info.navigation_id !== tourState.navigation_id || tourState.phase !== 'ended') return;
++    tourTravel.reset();
++    renderTour();
++    return;
++  }
+   if (info?.ending_scope==='travelling') {
+     if (info.session_id!==sessionId || info.tour_id!==tourState?.tour_id || !tourTravel.confirmed(info))return;
+     tourRouteWait.retire();renderRouteWait();
 diff --git a/test_robot_audio.py b/test_robot_audio.py
 new file mode 100644
 index 0000000000000000000000000000000000000000..efea2c53f498030812f64ed77bfc2a31a9783695
@@ -372,6 +583,50 @@ index 0000000000000000000000000000000000000000..efea2c53f498030812f64ed77bfc2a31
 +        hub.capture_ready = False
 +    with pytest.raises(ValueError, match='有效机身播完回执'):
 +        media.require_playback(proof)
+diff --git a/test_tour_return.py b/test_tour_return.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd9281e825b458d47c9c135e34de01ec24d8acee
+--- /dev/null
++++ b/test_tour_return.py
+@@ -0,0 +1,38 @@
++import pytest
++
++from navigation_contract import NavigationEvent, NavigationFeedback
++from robot_navigation import route_from_snapshot
++from tour_state import TourPhase, TourState
++
++
++def make_route(*waypoints):
++    return route_from_snapshot(dict(draft_revision='draft', waypoints=list(waypoints)))
++
++
++RETURN = dict(name='S前等待点', navigation_only=True)
++
++
++@pytest.mark.parametrize('waypoints', [(RETURN,), (RETURN, dict(name='F2', narration='讲稿'))])
++def test_return_marker_requires_a_preceding_narrated_route_and_terminal_position(waypoints):
++    with pytest.raises(ValueError, match='路线最后一个航点'):
++        make_route(*waypoints)
++
++
++def test_return_cannot_be_entered_by_skipping_f2_or_ended_before_matching_arrival():
++    state = TourState(make_route(dict(name='F2', narration='讲稿', has_audio=True), RETURN))
++    state.begin()
++    f2 = state.confirm_start().navigation_request
++    state.navigation_feedback(NavigationFeedback('f2', f2.navigation_id, f2.station_id, NavigationEvent.ARRIVED))
++    assert not state.skip_station(f2.station_id, f2.navigation_id).changed
++    assert state.station_completed(f2.station_id, f2.navigation_id).changed
++    returning = state.next_station().navigation_request
++    assert not state.finish_return(returning.station_id, returning.navigation_id).changed
++    assert not state.navigation_feedback(
++        NavigationFeedback('stale', f2.navigation_id, returning.station_id, NavigationEvent.ARRIVED)).changed
++    assert state.navigation_feedback(
++        NavigationFeedback('return', returning.navigation_id, returning.station_id, NavigationEvent.ARRIVED)).changed
++    assert not state.station_completed(returning.station_id, returning.navigation_id).changed
++    finished = state.finish_return(returning.station_id, returning.navigation_id)
++    assert finished.state.phase == TourPhase.ENDED
++    assert finished.state.completed_station_ids == (f2.station_id,)
++    assert not state.finish_return(returning.station_id, returning.navigation_id).changed
 diff --git a/tools/headless_tour.cjs b/tools/headless_tour.cjs
 index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37e63b4de6 100644
 --- a/tools/headless_tour.cjs
@@ -409,38 +664,66 @@ index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37
        if (!abort.signal.aborted) { console.error(error.message); process.exitCode = 1; }
      });
 diff --git a/tools/test_g1_headless_ros.py b/tools/test_g1_headless_ros.py
-index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e0228b67e 100644
+index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19bee9be2a 100644
 --- a/tools/test_g1_headless_ros.py
 +++ b/tools/test_g1_headless_ros.py
-@@ -10,11 +10,13 @@ import shutil
+@@ -3,6 +3,7 @@
+ from contextlib import contextmanager, ExitStack
+ import base64
+ import json
++import math
+ import os
+ from pathlib import Path
+ import queue
+@@ -10,11 +11,14 @@ import shutil
  import subprocess
  import threading
  import time
 +from unittest.mock import Mock
 
  import pytest
++import yaml
 
- from g1_ros_lab import ROOT, create_robot, create_server
+-from g1_ros_lab import ROOT, create_robot, create_server
++from g1_ros_lab import LAB_ROUTE, ROOT, create_robot, create_server
  from test_g1_ros_integration import exchange, wait_for
 +from robot_audio import RobotAudioHub
  import server
 
 
-@@ -56,10 +58,11 @@ class ReplayUpstream:
+@@ -27,6 +31,7 @@ class ReplayUpstream:
+         self.sent_frames = 0
+         self.input_marker = None
+         self.marker_frames = 0
++        self.spoken_texts = []
+
+     def connect(self):
+         pass
+@@ -46,6 +51,8 @@ class ReplayUpstream:
+             self.put('session.created')
+         elif kind == 'session.close':
+             self.put('session.closed')
++        elif kind == 'speech_text_buffer.commit':
++            self.spoken_texts.append(message.get('text'))
+         elif kind == 'input_audio_buffer.append':
+             self.sent_frames += 1
+             if message['audio'] == self.input_marker:
+@@ -56,11 +63,11 @@ class ReplayUpstream:
 
 
  @contextmanager
 -def running_lab(tmp_path, monkeypatch, *, software_audio):
-+def running_lab(tmp_path, monkeypatch, *, software_audio, g1_tail_ms=None):
++def running_lab(tmp_path, monkeypatch, *, software_audio, g1_tail_ms=None, route_file=LAB_ROUTE):
      monkeypatch.setattr(server, 'AsyncWebSocketClient', ReplayUpstream)
      monkeypatch.setattr(server, 'STATE', server.DemoState())
 -    robot, bridge, patch = create_robot(ROOT.parent / 'unitree_g1_duplex_integration', tmp_path,
+-                                        dwell=.4, moving=True)
 +    source = Path(os.environ.get('DUPLEX_UNITREE_WORKTREE', ROOT.parent / 'unitree_g1_duplex_integration'))
-+    robot, bridge, patch = create_robot(source, tmp_path,
-                                         dwell=.4, moving=True)
++    robot, bridge, patch = create_robot(source, tmp_path, dwell=.4, moving=True, route_file=route_file)
      from g1_nav3d.duplex_media import SoftwareMediaClient
      from g1_nav3d.speech_frontend import SpeexFrontend
-@@ -71,6 +74,8 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+
+@@ -71,6 +78,8 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
              robot.spin(.075)
 
      with create_server(robot, 0, software_audio=software_audio) as http:
@@ -449,7 +732,7 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e
          threading.Thread(target=http.serve_forever, daemon=True).start()
          ros_thread = threading.Thread(target=spin, daemon=True)
          ros_thread.start()
-@@ -84,14 +89,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+@@ -84,14 +93,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
              with ExitStack() as stack:
                  if software_audio:
                      options = {'frontend': frontend}
@@ -470,7 +753,7 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e
                  yield base, robot
          finally:
              for session in list(server.STATE.sessions.values()):
-@@ -170,9 +178,10 @@ def guide_station(session, index, base, *, interrupt=False):
+@@ -170,9 +182,10 @@ def guide_station(session, index, base, *, interrupt=False):
      reply(ws, f'resumed-{index}', question_id=f'resume-{index}')
 
 
@@ -483,7 +766,7 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e
          proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'], cwd=ROOT,
                                  env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
-@@ -198,6 +207,12 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+@@ -198,6 +211,12 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
              reply(session.ws, 'departure', .85, question_id='consent')
              time.sleep(.15)
              assert not robot.manager.queue.active
@@ -496,7 +779,7 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e
              wait_for(lambda: robot.manager.queue.active)
              guide_station(session, 0, base, interrupt=True)
              wait_for(lambda: session.tour_departure_prompt)
-@@ -208,6 +223,9 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+@@ -208,6 +227,9 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
              assert (len(robot.missions), len(robot.passed), len(robot.reached)) == (1, 1, 1)
              assert session.ws.sent_frames > 100
              assert len(starts) == len(set(starts)) == 2
@@ -506,3 +789,182 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e
              assert [s['id'] for s in session.tour.materials.values()] == ['wp-0', 'wp-1']
              tool(session.ws, 'request_end_tour', 'end')
              wait_for(lambda: session.tour.state.snapshot().phase == 'ended')
+@@ -228,3 +250,75 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+             if proc.poll() is None:
+                 proc.terminate()
+                 proc.wait(timeout=8)
++
++
++def test_expo_route_returns_silently_after_the_thirteenth_narration(tmp_path, monkeypatch):
++    node = node_command()
++    names = ['S'] + [f'{letter}{number}' for letter in 'ABCDEF' for number in (1, 2)]
++    return_name = 'S前等待点'
++    route_file = tmp_path / 'expo-route.yaml'
++    waypoints = [dict(name=name, position=[2.05 + index * .65, 3.05, 0.],
++                      narration=f'{name} 的台架讲稿') for index, name in enumerate(names)]
++    waypoints.append(dict(name=return_name, position=[2.05, 3.85, 0.]))
++    route_file.write_text(yaml.safe_dump(dict(frame_id='map', waypoints=waypoints)), encoding='utf-8')
++    with running_lab(tmp_path, monkeypatch, software_audio=True, g1_tail_ms=240,
++                     route_file=route_file) as (base, robot):
++        proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'],
++                                cwd=ROOT, env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
++                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
++        try:
++            session = wait_for(lambda: next(iter(server.STATE.sessions.values()), None))
++            wait_for(lambda: session.tour.state.snapshot().phase == 'waiting_start')
++            assert [item['station'] for item in session.tour.materials.values()] == names
++            welcome = wait_for(lambda: session.ws.spoken_texts and session.ws.spoken_texts[0])
++            assert '、'.join(names) in welcome and return_name not in welcome
++
++            reply(session.ws, 'welcome')
++            wait_for(lambda: 'welcome' in session.robot_audio.completed)
++            tool(session.ws, 'start_current', 'consent')
++            wait_for(lambda: session.tour_start_prompt)
++            reply(session.ws, 'first-departure', question_id='consent')
++            for index in range(len(names) - 1):
++                guide_station(session, index, base)
++                prompt = wait_for(lambda: session.tour_departure_prompt if session.tour_departure_prompt
++                                  and session.tour_departure_prompt.arrival_id == session.guide_arrival['id'] else None)
++                reply(session.ws, f'depart-{index}')
++                wait_for(lambda: prompt.result and prompt.result['ok'])
++
++            last = len(names) - 1
++            guide_station(session, last, base, interrupt=True)
++            speech_count = len(session.ws.spoken_texts)
++            assert robot.manager.queue.index == last
++            assert f'interrupted-{last}' not in session.robot_audio.completed
++            target = wait_for(lambda: session.tour.state.snapshot().target_station)
++            assert target.name == return_name
++            assert f'resumed-{last}' in session.robot_audio.completed
++            assert session.tour.state.snapshot().phase == 'travelling'
++            assert robot.manager.queue.active
++
++            wait_for(lambda: session.tour.state.snapshot().phase == 'ended', seconds=35)
++            wait_for(lambda: session.tour.closed)
++            state = session.tour.state.snapshot()
++            assert state.current_station.name == return_name
++            assert state.completed_station_ids == tuple(f'wp-{i}' for i in range(len(names)))
++            assert robot.manager.queue.state == 'completed' and not robot.manager.queue.active
++            assert max(abs(robot.velocity)) < .035
++            goal_distance = math.dist(robot.pose[:2], waypoints[-1]['position'][:2])
++            assert goal_distance <= robot.controller.c['goal_tolerance']
++            assert not session.guide_arrival and not session.tour_arrival_wait.job and not session.tour_route_wait.job
++            assert len(session.ws.spoken_texts) == speech_count
++            assert len(robot.missions) == 1 and len(robot.missions[0].poses) == len(waypoints)
++            assert not robot.audio
++            session.ws.put('session.closed')
++            out, err = proc.communicate(timeout=8)
++            assert proc.returncode == 0, (out, err)
++            assert any(json.loads(line).get('phase') == 'ended' for line in out.splitlines())
++        except Exception as exc:
++            if proc.poll() is None:
++                proc.terminate()
++            out, err = proc.communicate(timeout=7)
++            raise AssertionError(f'{exc}\nHeadless stdout:\n{out[-4000:]}\nHeadless stderr:\n{err}') from exc
++        finally:
++            if proc.poll() is None:
++                proc.terminate()
++                proc.wait(timeout=8)
+diff --git a/tour_controller.py b/tour_controller.py
+index 1cef8d3477e924d509e7909227ec2314d14fa7ef..069831ee7cf7e82b2b18ef975f5e32b486cfb11b 100644
+--- a/tour_controller.py
++++ b/tour_controller.py
+@@ -15,7 +15,8 @@ class TourController:
+     def __init__(self, route, *, navigation=None, emit=lambda state: None, on_arrived=lambda state: None):
+         self.id = uuid4().hex
+         self.state = TourState(route)
+-        self.materials = {item['id']: copy.deepcopy(item) for item in route['stations']}
++        self.materials = {item['id']: copy.deepcopy(item) for item in route['stations']
++                          if item['id'] != self.state.return_station_id}
+         self.navigation = navigation if navigation is not None else NavigationSimulator()
+         self.lock = threading.RLock()
+         self.emit = emit
+@@ -110,7 +111,8 @@ class TourController:
+             if self.state.snapshot().phase != TourPhase.NOT_STARTED:
+                 raise ValueError('本次导览已经准备，请勿重复打招呼；失败时请重新连接。')
+             self.state.begin()
+-            names = '、'.join(station.name for station in self.state.snapshot().stations)
++            names = '、'.join(station.name for station in self.state.snapshot().stations
++                             if station.id != self.state.return_station_id)
+             greeting = f'大家好，我是今天的导览员。接下来我们会依次参观{names}。准备好后，可以和我说开始导览吧。'
+             try:
+                 speak(greeting)
+@@ -156,6 +158,8 @@ class TourController:
+     def complete_station(self, station_id, navigation_id):
+         with self.lock:
+             state = self.state.snapshot()
++            if station_id == self.state.return_station_id:
++                raise ValueError('返程等待点只接受导航完成回执。')
+             finish = getattr(self.navigation, 'finish', None)
+             if (finish and state.phase == TourPhase.AT_STATION and state.current_station.id == station_id
+                     and state.navigation_id == navigation_id and state.station_index == len(state.stations) - 1):
+@@ -167,6 +171,21 @@ class TourController:
+                 self._publish()
+             return self.snapshot()
+
++    def complete_return(self, station_id, navigation_id):
++        with self.lock:
++            state = self.state.snapshot()
++            if (self.closed or self.error or state.phase != TourPhase.AT_STATION
++                    or state.current_station.id != station_id or station_id != self.state.return_station_id
++                    or state.navigation_id != navigation_id):
++                raise ValueError('返程未确认到点，或反馈已失效。')
++            finish = getattr(self.navigation, 'finish', None)
++            if not callable(finish):
++                raise ValueError('缺少导航任务结束回执。')
++            self._terminal_operation(finish)
++            self.state.finish_return(station_id, navigation_id)
++            self._publish()
++            return self.snapshot()
++
+     def end_station(self, station_id, navigation_id):
+         with self.lock:
+             if self.closed or self.error:
+diff --git a/tour_state.py b/tour_state.py
+index 53853941020d9c2f1a88a3d05a77a18214027777..16f80496ff476cbb0526a8caf2e990beefb425c5 100644
+--- a/tour_state.py
++++ b/tour_state.py
+@@ -77,6 +77,10 @@ class TourState:
+     def __init__(self, route, *, create_navigation_id: Callable[[], str] = _new_id,
+                  create_request_id: Callable[[], str] = _new_id):
+         self._stations = _route_stations(route)
++        self.return_station_id = route.get('return_station_id')
++        if self.return_station_id is not None and (len(self._stations) < 2
++                or self.return_station_id != self._stations[-1].id):
++            raise ValueError('返程等待点必须是路线最后一个航点。')
+         self._create_navigation_id = create_navigation_id
+         self._create_request_id = create_request_id
+         self._used_navigation_ids = set()
+@@ -147,11 +151,23 @@ class TourState:
+             return self._result(False, reason='not_at_station')
+         if station_id != self._stations[self._index].id or navigation_id != self._navigation_id:
+             return self._result(False, reason='unmatched_visit')
++        if station_id == self.return_station_id:
++            return self._result(False, reason='navigation_only')
+         self._completed.append(station_id)
+         self._phase = (TourPhase.ROUTE_FINISHED if self._index == len(self._stations) - 1
+                        else TourPhase.WAITING_NEXT)
+         return self._result(True)
+
++    def return_follows(self):
++        return self.return_station_id is not None and self._index == len(self._stations) - 2
++
++    def finish_return(self, station_id, navigation_id):
++        if (self._phase != TourPhase.AT_STATION or station_id != self.return_station_id
++                or station_id != self._stations[self._index].id or navigation_id != self._navigation_id):
++            return self._result(False, reason='unmatched_return')
++        self._phase = TourPhase.ENDED
++        return self._result(True)
++
+     def next_station(self):
+         """Caller has established that it is time to leave a completed station."""
+         if self._phase != TourPhase.WAITING_NEXT:
+@@ -160,7 +176,7 @@ class TourState:
+
+     def skip_station(self, station_id, navigation_id):
+         """Caller has obtained explicit confirmation to leave an unfinished visit."""
+-        if self._phase != TourPhase.AT_STATION or self._index == len(self._stations) - 1:
++        if self._phase != TourPhase.AT_STATION or self._index == len(self._stations) - 1 or self.return_follows():
+             return self._result(False, reason='cannot_skip')
+         if station_id != self._stations[self._index].id or navigation_id != self._navigation_id:
+             return self._result(False, reason='unmatched_visit')

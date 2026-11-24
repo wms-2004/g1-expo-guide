@@ -249,12 +249,19 @@ class DuplexBridge(Node):
 
     def snapshot(self):
         manager, nav = self.manager, self.nav
+        waypoints = []
+        for waypoint in manager.get('waypoints', []):
+            name = waypoint.get('name', '')
+            item = dict(name=name, narration=waypoint.get('narration', ''),
+                        has_audio=bool(waypoint.get('audio')))
+            if name.split(maxsplit=1)[:1] == ['S前等待点']:
+                item['navigation_only'] = True
+            waypoints.append(item)
         return dict(enabled=self.supports_duplex(), draft_revision=manager.get('draft_revision'),
                     active=bool(manager.get('active')), stamp=str(manager['token']) if manager.get('token') else None,
                     index=manager.get('index'), route_ids=manager.get('route_ids', []),
                     state=manager.get('state'), nav_state=nav.get('state'), arrived=nav.get('arrived', False),
-                    waypoints=[dict(name=w.get('name', ''), narration=w.get('narration', ''),
-                                    has_audio=bool(w.get('audio'))) for w in manager.get('waypoints', [])])
+                    waypoints=waypoints)
 
     def refresh_lease(self, owner, commands):
         if ((owner is not None and (not isinstance(owner, str) or not owner))
