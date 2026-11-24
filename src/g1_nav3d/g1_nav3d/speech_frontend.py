@@ -3,6 +3,7 @@ from collections import deque
 import ctypes as C
 import ctypes.util
 import math
+import threading
 import wave
 
 import numpy as np
@@ -15,6 +16,7 @@ class EchoReference:
     def __init__(self):
         self.chunks = deque(maxlen=16)
         self.files = {}
+        self.lock = threading.Lock()
 
     def add(self, data):
         file, key = data['file'], data['request_id']
@@ -32,11 +34,14 @@ class EchoReference:
         pcm = self.files[key][offset:offset+count]
         if len(pcm) != count:
             raise ValueError('Truncated speaker reference')
-        self.chunks.append((key, start, pcm))
+        with self.lock:
+            self.chunks.append((key, start, pcm))
 
     def at(self, start):
         out = np.zeros(SAMPLES, dtype=np.int16)
-        for _, t, pcm in self.chunks:
+        with self.lock:
+            chunks = tuple(self.chunks)
+        for _, t, pcm in chunks:
             offset = int(round((start-t)*RATE))
             a, b = max(0, -offset), min(SAMPLES, len(pcm)-offset)
             if b > a:
@@ -44,12 +49,18 @@ class EchoReference:
         return out
 
     def add_pcm(self, key, start, pcm):
-        self.chunks.append((key, start, np.frombuffer(pcm, '<i2')))
+        with self.lock:
+            self.chunks.append((key, start, np.frombuffer(pcm, '<i2')))
+
+    def clear(self):
+        with self.lock:
+            self.chunks.clear()
 
     def stop(self, key, now):
         # Keep already played samples for the acoustic tail, discard future audio.
-        self.chunks = deque(((k, t, p[:max(0, min(len(p), int((now-t)*RATE)))])
-                            if k == key else (k, t, p) for k, t, p in self.chunks), maxlen=16)
+        with self.lock:
+            self.chunks = deque(((k, t, p[:max(0, min(len(p), int((now-t)*RATE)))])
+                                 if k == key else (k, t, p) for k, t, p in self.chunks), maxlen=16)
 
 
 class SpeexFrontend:

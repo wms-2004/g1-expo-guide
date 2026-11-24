@@ -70,13 +70,17 @@ class G1Microphone:
             self.next_at = None
 
     def take(self):
+        return next(iter(self.take_frames(1)), None)
+
+    def take_frames(self, limit):
         now = time.monotonic()
+        frames = []
         with self.lock:
-            while self.frames:
+            while self.frames and len(frames) < limit:
                 captured_at, pcm = self.frames.popleft()
                 if now - captured_at <= .32:
-                    return captured_at, pcm
-        return None
+                    frames.append((captured_at, pcm))
+        return frames
 
     def _accept(self, pcm, now):
         with self.lock:

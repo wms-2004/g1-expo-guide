@@ -64,15 +64,12 @@ def main():
             device = NativePcmDevice(speaker, tail_ms=args.playback_tail_ms, reference=reference,
                                      reference_delay_ms=args.echo_delay_ms)
 
-            def capture(_now, _reference):
-                frame = microphone.take()
-                if frame is None:
-                    return None
-                stamp, pcm = frame
-                return frontend.process(pcm, reference.at(stamp))[0]
+            def capture_frames(limit):
+                return [(round(stamp * 1_000_000_000), frontend.process(pcm, reference.at(stamp))[0])
+                        for stamp, pcm in microphone.take_frames(limit)]
 
             status(f'等待 G1 麦克风和 Duplex 会话（{device.clock_source}）')
-            stack.enter_context(SoftwareMediaClient(endpoint, token, capture=capture, device=device,
+            stack.enter_context(SoftwareMediaClient(endpoint, token, read_capture_frames=capture_frames, device=device,
                 capture_ready=lambda: microphone.ready() and speaker.available(),
                 clear_capture=microphone.clear, status=status))
             stopped.wait()

@@ -4,10 +4,13 @@ from array import array
 from collections import deque
 import math
 import sys
+import threading
+import time
 
 INPUT_RATE = 24000
 OUTPUT_RATE = 16000
 FRAME_SAMPLES = 320
+FRAME_SECONDS = FRAME_SAMPLES / OUTPUT_RATE
 FRAME_BYTES = 640
 SILENCE = bytes(FRAME_BYTES)
 FILTER_RADIUS = 16
@@ -125,6 +128,7 @@ class SoftwarePcmDevice:
         self.sink = sink
         self.stop_sink = stop_sink
         self.max_bytes = buffer_seconds * OUTPUT_RATE * 2
+        self.condition = threading.Condition()
         self.current = None
         self.sealed = set()
         self.events = []
@@ -148,21 +152,24 @@ class SoftwarePcmDevice:
 
     def handle(self, command):
         kind, response = command['kind'], command['response_id']
-        item = self.current
-        if kind == 'start':
-            if response in self.sealed or (item and response == item['id']):
+        with self.condition:
+            item = self.current
+            if kind == 'start':
+                if response in self.sealed or (item and response == item['id']):
+                    return
+                if item:
+                    self.interrupt(item)
+                self.current = dict(id=response, bytes=bytearray(), converter=Pcm24To16(), seq=0,
+                                    samples=0, played=0, busy_until=0., finished=False, inflight=0)
                 return
-            if item:
+            if not item or item['id'] != response:
+                return
+            if kind == 'stop':
                 self.interrupt(item)
-            self.current = dict(id=response, bytes=bytearray(), converter=Pcm24To16(), seq=0,
-                                samples=0, played=0, busy_until=0., finished=False, inflight=0)
-            return
-        if not item or item['id'] != response:
-            return
-        if kind == 'stop':
-            self.interrupt(item)
-            return
+                return
         try:
+            # Only the media thread changes the converter and sequence. PCM
+            # conversion can take longer than a frame, so let playback run.
             if kind == 'chunk':
                 seq = command['seq']
                 if seq < item['seq']:
@@ -173,17 +180,24 @@ class SoftwarePcmDevice:
                 pcm = item['converter'].push(command['pcm'])
             elif kind == 'finish' and not item['finished']:
                 pcm = item['converter'].finish()
-                item['finished'] = True
             else:
                 return
-            if len(item['bytes']) + len(pcm) > self.max_bytes:
-                raise ValueError('Playback buffer overflow')
-            item['bytes'].extend(pcm)
-            item['samples'] += len(pcm) // 2
+            with self.condition:
+                if self.current is not item:
+                    return
+                if len(item['bytes']) + len(pcm) > self.max_bytes:
+                    raise ValueError('Playback buffer overflow')
+                item['bytes'].extend(pcm)
+                item['samples'] += len(pcm) // 2
+                if kind == 'finish':
+                    item['finished'] = True
+                self.condition.notify()
         except (ValueError, TypeError):
-            self.stop_sink()
-            self._event('failed', item)
-            self.seal(item)
+            with self.condition:
+                if self.current is item:
+                    self.stop_sink()
+                    self._event('failed', item)
+                    self.seal(item)
 
     def seal(self, item):
         self.sealed.add(item['id'])
@@ -198,16 +212,25 @@ class SoftwarePcmDevice:
     def _drain_ready(self, now):
         return True
 
+    def play_until(self, stopped):
+        with self.condition:
+            while not stopped():
+                deadline = self.tick(time.monotonic())
+                delay = None if deadline is None else max(0., deadline - time.monotonic())
+                self.condition.wait(delay)
+
     def tick(self, now):
         item = self.current
+        if item and now < item['busy_until']:
+            return item['busy_until']
         self.last_reference = SILENCE
-        if not item or now < item['busy_until']:
+        if not item:
             return
         item['played'] += item['inflight']
         item['inflight'] = 0
         if item['finished'] and not item['bytes']:
             if item['played'] and not self._drain_ready(now):
-                return
+                return now + FRAME_SECONDS
             self._event('drained' if item['played'] else 'failed', item)
             self.seal(item)
             return
@@ -227,6 +250,7 @@ class SoftwarePcmDevice:
             self._event('started', item)
         item['inflight'] = size // 2
         item['busy_until'] = now + item['inflight'] / OUTPUT_RATE
+        return item['busy_until']
 
     def playback_snapshot(self):
         item = self.current

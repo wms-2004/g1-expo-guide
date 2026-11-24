@@ -1,5 +1,5 @@
 diff --git a/robot_audio.py b/robot_audio.py
-index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac555f698e 100644
+index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d1053221c3b55f6 100644
 --- a/robot_audio.py
 +++ b/robot_audio.py
 @@ -1,8 +1,9 @@
@@ -13,12 +13,13 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
  import threading
  import time
  from uuid import uuid4
-@@ -12,22 +13,35 @@ from audio_socket import SocketProtocolError
+@@ -12,22 +13,36 @@ from audio_socket import SocketProtocolError
 
  ROBOT_AUDIO_PATH = '/api/robot/audio'
  TEST_CLOCK = 'test_sample_clock'
 +G1_ESTIMATE_CLOCK = 'sdk_estimate'
 +G1_GUARDED_CLOCK = 'g1_sdk_guard'
++CAPTURE_BATCH_LIMIT = 8
 
 
  class RobotAudioHub:
@@ -54,7 +55,7 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
              return self.media
 
      def release(self, media):
-@@ -48,13 +62,21 @@ class RobotAudioHub:
+@@ -48,25 +63,35 @@ class RobotAudioHub:
                  if frame is None:
                      return
                  if frame[0] != 1:
@@ -77,9 +78,16 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
 +                if not ready and media:
 +                    return
                  if not media or not media.session or media.link != link:
-                     peer.json({'owner': None, 'commands': []})
+-                    peer.json({'owner': None, 'commands': []})
++                    peer.json({'owner': None, 'commands': [], 'capture_batch_limit': CAPTURE_BATCH_LIMIT})
                      continue
-@@ -67,6 +89,8 @@ class RobotAudioHub:
+                 session_id = media.session.id
+                 commands = []
+                 if message.get('owner') == session_id and not media.session.close_requested.is_set():
+                     media.receive(message)
+                     commands = media.take()
+-                peer.json({'owner': session_id, 'commands': commands})
++                peer.json({'owner': session_id, 'commands': commands, 'capture_batch_limit': CAPTURE_BATCH_LIMIT})
          finally:
              with self.lock:
                  self.link = None
@@ -88,7 +96,7 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
                  self.last_exchange = float('-inf')
                  media = self.media
              if media and media.link == link and media.session:
-@@ -74,15 +98,20 @@ class RobotAudioHub:
+@@ -74,15 +99,20 @@ class RobotAudioHub:
 
 
  class RobotAudio:
@@ -110,7 +118,7 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
          self.out_sequence = 0
          self.capture_sequence = -1
          self.capture_time_ns = -1
-@@ -91,7 +120,20 @@ class RobotAudio:
+@@ -91,7 +121,20 @@ class RobotAudio:
          self.internal_id = None
 
      def active(self):
@@ -132,7 +140,7 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
 
      def close(self):
          self.hub.release(self)
-@@ -99,6 +141,7 @@ class RobotAudio:
+@@ -99,6 +142,7 @@ class RobotAudio:
              self.commands.clear()
              self.queued_bytes = 0
              self.current = None
@@ -140,7 +148,7 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
              self.internal = b''
              self.internal_id = None
 
-@@ -141,16 +184,21 @@ class RobotAudio:
+@@ -141,16 +185,21 @@ class RobotAudio:
                  if self.current:
                      self._queue('stop', self.current)
                  self.current, self.out_sequence = response, 0
@@ -163,7 +171,61 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac
                      self._queue('finish', self.current)
                  elif kind in ('response.canceled', 'error'):
                      self._queue('stop', self.current)
-@@ -190,15 +238,34 @@ class RobotAudio:
+@@ -166,23 +215,39 @@ class RobotAudio:
+             self.queued_bytes -= size
+             return commands
+
+-    def receive(self, message):
++    def _capture_frames(self, message):
+         capture = message.get('capture')
+-        if capture is not None:
+-            seq, timestamp = capture.get('sequence'), capture.get('captured_at_ns')
++        captures = message.get('captures')
++        if captures is None:
++            captures = () if capture is None else (capture,)
++        elif capture is not None or not isinstance(captures, list) or not 1 <= len(captures) <= CAPTURE_BATCH_LIMIT:
++            raise SocketProtocolError('机身收音批次无效。')
++        frames = []
++        sequence, captured_at = self.capture_sequence, self.capture_time_ns
++        for frame in captures:
++            if not isinstance(frame, dict):
++                raise SocketProtocolError('机身收音帧必须是对象。')
++            seq, timestamp = frame.get('sequence'), frame.get('captured_at_ns')
+             if type(seq) is not int or type(timestamp) is not int:
+                 raise SocketProtocolError('收音序号或时间无效。')
+-            if seq > self.capture_sequence and timestamp > self.capture_time_ns:
+-                data = capture.get('audio')
+-                if not isinstance(data, str) or len(base64.b64decode(data, validate=True)) != 640:
+-                    raise SocketProtocolError('软件音频收音帧必须是 640 字节。')
+-                self.capture_sequence, self.capture_time_ns = seq, timestamp
+-                self.capture_at = time.monotonic()
+-                with self.lock:
+-                    if self.internal:
+-                        part, self.internal = self.internal[:640], self.internal[640:]
+-                        data = base64.b64encode(part.ljust(640, b'\0')).decode('ascii')
+-                self.session.send_audio(data)
++            if seq <= sequence or timestamp <= captured_at:
++                continue
++            data = frame.get('audio')
++            if not isinstance(data, str) or len(base64.b64decode(data, validate=True)) != 640:
++                raise SocketProtocolError('软件音频收音帧必须是 640 字节。')
++            frames.append((seq, timestamp, data))
++            sequence, captured_at = seq, timestamp
++        return frames
++
++    def receive(self, message):
++        for seq, timestamp, data in self._capture_frames(message):
++            self.capture_sequence, self.capture_time_ns = seq, timestamp
++            self.capture_at = time.monotonic()
++            with self.lock:
++                if self.internal:
++                    part, self.internal = self.internal[:640], self.internal[640:]
++                    data = base64.b64encode(part.ljust(640, b'\0')).decode('ascii')
++            self.session.send_audio(data)
+         reports = message.get('playback', [])
+         if not isinstance(reports, list) or len(reports) > 32:
+             raise SocketProtocolError('软件音频回报格式无效。')
+@@ -190,15 +255,34 @@ class RobotAudio:
              self.report(report)
 
      def report(self, report):
@@ -535,17 +597,18 @@ index 817c6e9a00dc66b45b0008eb3e21a835000e4572..6c4b14608c7184f7c390cdf2c0e1a9c7
      tourRouteWait.retire();renderRouteWait();
 diff --git a/test_robot_audio.py b/test_robot_audio.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..efea2c53f498030812f64ed77bfc2a31a9783695
+index 0000000000000000000000000000000000000000..6b588ccdf3d3dbe07f59db91addd8acb9c60afe1
 --- /dev/null
 +++ b/test_robot_audio.py
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,75 @@
 +import base64
 +import time
-+from unittest.mock import Mock
++from unittest.mock import Mock, call
 +
 +import pytest
 +
-+from robot_audio import G1_ESTIMATE_CLOCK, G1_GUARDED_CLOCK, RobotAudio, RobotAudioHub, TEST_CLOCK
++from audio_socket import SocketProtocolError
++from robot_audio import CAPTURE_BATCH_LIMIT, G1_ESTIMATE_CLOCK, G1_GUARDED_CLOCK, RobotAudio, RobotAudioHub, TEST_CLOCK
 +
 +
 +def play(media, response):
@@ -583,6 +646,36 @@ index 0000000000000000000000000000000000000000..efea2c53f498030812f64ed77bfc2a31
 +        hub.capture_ready = False
 +    with pytest.raises(ValueError, match='有效机身播完回执'):
 +        media.require_playback(proof)
++
++
++def test_capture_batch_and_legacy_capture_keep_audio_in_order():
++    media = RobotAudio(RobotAudioHub(), 'link')
++    media.session = Mock()
++    frames = [
++        dict(sequence=index, captured_at_ns=20_000_000 * index,
++             audio=base64.b64encode(bytes([index]) * 640).decode('ascii'))
++        for index in range(4)
++    ]
++    media.receive(dict(capture=frames[0]))
++    media.receive(dict(captures=[frames[0], *frames[1:]]))
++    assert media.session.send_audio.call_args_list == [call(frame['audio']) for frame in frames]
++    assert media.capture_sequence == 3
++
++
++def test_invalid_capture_batch_forwards_no_audio():
++    media = RobotAudio(RobotAudioHub(), 'link')
++    media.session = Mock()
++    valid = dict(sequence=0, captured_at_ns=1, audio=base64.b64encode(bytes(640)).decode('ascii'))
++    invalid = dict(valid, sequence=1, captured_at_ns=2, audio=base64.b64encode(bytes(639)).decode('ascii'))
++    for message in (
++        dict(captures=[valid] * (CAPTURE_BATCH_LIMIT + 1)),
++        dict(captures=[valid, invalid]),
++        dict(capture=valid, captures=[valid]),
++    ):
++        with pytest.raises(SocketProtocolError):
++            media.receive(message)
++    media.session.send_audio.assert_not_called()
++    assert media.capture_sequence == -1
 diff --git a/test_tour_return.py b/test_tour_return.py
 new file mode 100644
 index 0000000000000000000000000000000000000000..fd9281e825b458d47c9c135e34de01ec24d8acee

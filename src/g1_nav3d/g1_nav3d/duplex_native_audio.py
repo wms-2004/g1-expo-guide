@@ -142,7 +142,7 @@ class NativePcmDevice(SoftwarePcmDevice):
         self.drain_at = float('inf')
         self.last_ack_ms = None
         if self.reference is not None:
-            self.reference.chunks.clear()
+            self.reference.clear()
 
 
 class WavCapture:
