@@ -66,6 +66,40 @@ def test_sdk_estimate_does_not_report_confirmed_drain():
     speaker.finish.assert_called_once()
 
 
+def test_live_guard_starts_after_the_last_sdk_ack_and_interrupt_revokes_it():
+    now = 1.
+
+    def accept(_response, _pcm):
+        nonlocal now
+        now += .04
+
+    speaker = Mock(dry_run=False)
+    speaker.write.side_effect = accept
+    device = NativePcmDevice(speaker, tail_ms=150, clock=lambda: now)
+    queue(device, 'first')
+    device.tick(now)
+    assert [event['event'] for event in device.report()] == ['started']
+    device.tick(1.209)
+    assert not device.report()
+    speaker.finish.assert_not_called()
+    device.tick(1.211)
+    report, = device.report()
+    assert report.pop('sdk_last_ack_ms') > 0
+    assert report == dict(event='tail_elapsed', response_id='first', played_samples=320,
+                          queued_samples=320, sample_rate=16000, clock_source='g1_sdk_guard', tail_ms=150)
+    speaker.finish.assert_called_once()
+
+    now = 2.
+    queue(device, 'interrupted')
+    device.tick(now)
+    device.tick(2.10)
+    device.handle(dict(kind='stop', response_id='interrupted'))
+    device.tick(3.)
+    assert [report['event'] for report in device.report()] == ['started', 'interrupted']
+    speaker.stop.assert_called_once()
+    speaker.finish.assert_called_once()
+
+
 def test_recorded_microphone_frames_are_padded_and_keep_input_format(tmp_path):
     path = tmp_path / 'input.wav'
     with wave.open(str(path), 'wb') as stream:

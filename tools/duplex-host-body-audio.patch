@@ -1,0 +1,508 @@
+diff --git a/robot_audio.py b/robot_audio.py
+index 461fb541243fcad1e595bf77bded252886dcfb84..664527c8b094b772da5b3bb682e34dac555f698e 100644
+--- a/robot_audio.py
++++ b/robot_audio.py
+@@ -1,8 +1,9 @@
+-"""The robot media channel used by the isolated software audio lab."""
++"""The robot media channel and its playback receipts."""
+
+ import base64
+ from collections import deque
+ import json
++import math
+ import threading
+ import time
+ from uuid import uuid4
+@@ -12,22 +13,35 @@ from audio_socket import SocketProtocolError
+
+ ROBOT_AUDIO_PATH = '/api/robot/audio'
+ TEST_CLOCK = 'test_sample_clock'
++G1_ESTIMATE_CLOCK = 'sdk_estimate'
++G1_GUARDED_CLOCK = 'g1_sdk_guard'
+
+
+ class RobotAudioHub:
+-    def __init__(self):
++    def __init__(self, *, g1_live=False):
++        self.g1_live = g1_live
++        self.clocks = (G1_ESTIMATE_CLOCK, G1_GUARDED_CLOCK) if g1_live else (TEST_CLOCK,)
+         self.lock = threading.Lock()
+         self.link = None
++        self.clock_source = None
++        self.capture_ready = False
+         self.last_exchange = float('-inf')
+         self.media = None
+
++    def _ready(self):
++        return self.link is not None and self.capture_ready and time.monotonic() - self.last_exchange <= 1.0
++
++    def status(self):
++        with self.lock:
++            return dict(ready=self._ready(), clock_source=self.clock_source, owned=self.media is not None)
++
+     def claim(self):
+         with self.lock:
+-            if self.link is None or time.monotonic() - self.last_exchange > 1.0:
+-                raise ValueError('软件音频端尚未连接。')
++            if not self._ready():
++                raise ValueError('机身音频端尚未就绪，请检查麦克风和播放器。')
+             if self.media:
+-                raise ValueError('软件音频端已经有一个通话。')
+-            self.media = RobotAudio(self, self.link)
++                raise ValueError('机身音频端已经有一个通话。')
++            self.media = RobotAudio(self, self.link, self.clock_source)
+             return self.media
+
+     def release(self, media):
+@@ -48,13 +62,21 @@ class RobotAudioHub:
+                 if frame is None:
+                     return
+                 if frame[0] != 1:
+-                    raise SocketProtocolError('软件音频端需要 JSON 媒体帧。')
++                    raise SocketProtocolError('机身音频端需要 JSON 媒体帧。')
+                 message = json.loads(frame[1])
+-                if not isinstance(message, dict) or message.get('clock_source') != TEST_CLOCK:
+-                    raise SocketProtocolError('当前端点只接收隔离实验室的样本时钟。')
++                clock = message.get('clock_source') if isinstance(message, dict) else None
++                if clock not in self.clocks:
++                    raise SocketProtocolError('播放时钟与此机身音频端点的模式不匹配。')
++                ready = not self.g1_live or message.get('capture_ready') is True
+                 with self.lock:
++                    if self.clock_source not in (None, clock):
++                        raise SocketProtocolError('播放时钟在连接期间发生变化。')
++                    self.clock_source = clock
++                    self.capture_ready = ready
+                     self.last_exchange = time.monotonic()
+                     media = self.media
++                if not ready and media:
++                    return
+                 if not media or not media.session or media.link != link:
+                     peer.json({'owner': None, 'commands': []})
+                     continue
+@@ -67,6 +89,8 @@ class RobotAudioHub:
+         finally:
+             with self.lock:
+                 self.link = None
++                self.clock_source = None
++                self.capture_ready = False
+                 self.last_exchange = float('-inf')
+                 media = self.media
+             if media and media.link == link and media.session:
+@@ -74,15 +98,20 @@ class RobotAudioHub:
+
+
+ class RobotAudio:
+-    def __init__(self, hub, link):
++    def __init__(self, hub, link, clock_source=TEST_CLOCK):
+         self.hub = hub
+         self.link = link
++        self.clock_source = clock_source
+         self.session = None
+         self.lock = threading.Lock()
+         self.commands = deque()
+         self.queued_bytes = 0
+         self.current = None
+         self.response_ids = set()
++        self.terminal = set()
++        self.completed = {}
++        self.output_done = False
++        self.output_bytes = 0
+         self.out_sequence = 0
+         self.capture_sequence = -1
+         self.capture_time_ns = -1
+@@ -91,7 +120,20 @@ class RobotAudio:
+         self.internal_id = None
+
+     def active(self):
+-        return self.hub.link == self.link and time.monotonic() - self.capture_at < 1.0
++        return (self.hub.link == self.link and (not self.hub.g1_live or self.hub.capture_ready)
++                and time.monotonic() - self.capture_at < 1.0)
++
++    def require_playback(self, proof):
++        if not self.hub.g1_live:
++            return
++        proof = proof if isinstance(proof, dict) else {}
++        response = proof.get('response_id')
++        with self.lock:
++            seconds = self.completed.get(response) if isinstance(response, str) else None
++        duration = proof.get('scheduled_seconds')
++        if (not self.active() or seconds is None or type(duration) not in (float, int) or
++                not math.isclose(duration, seconds, rel_tol=0, abs_tol=1 / 16000)):
++            raise ValueError('还未收到当前回复的有效机身播完回执。')
+
+     def close(self):
+         self.hub.release(self)
+@@ -99,6 +141,7 @@ class RobotAudio:
+             self.commands.clear()
+             self.queued_bytes = 0
+             self.current = None
++            self.completed.clear()
+             self.internal = b''
+             self.internal_id = None
+
+@@ -141,16 +184,21 @@ class RobotAudio:
+                 if self.current:
+                     self._queue('stop', self.current)
+                 self.current, self.out_sequence = response, 0
++                self.output_done, self.output_bytes = False, 0
+                 self.response_ids.add(response)
+                 self._queue('start', response)
+             elif self.current and response in (None, self.current):
+                 if kind == 'response.output_audio.delta':
++                    if self.output_done:
++                        return
+                     data = base64.b64decode(event.get('audio') or event.get('delta') or '', validate=True)
++                    self.output_bytes += len(data)
+                     for offset in range(0, len(data), 12000):
+                         chunk = base64.b64encode(data[offset:offset + 12000]).decode('ascii')
+                         self._queue('chunk', self.current, seq=self.out_sequence, audio=chunk)
+                         self.out_sequence += 1
+-                elif kind == 'response.output_audio.done':
++                elif kind == 'response.output_audio.done' and not self.output_done:
++                    self.output_done = True
+                     self._queue('finish', self.current)
+                 elif kind in ('response.canceled', 'error'):
+                     self._queue('stop', self.current)
+@@ -190,15 +238,34 @@ class RobotAudio:
+             self.report(report)
+
+     def report(self, report):
++        if not isinstance(report, dict):
++            raise SocketProtocolError('机身音频回执必须是对象。')
+         response, kind = report.get('response_id'), report.get('event')
+-        with self.lock:
+-            if response not in self.response_ids:
+-                return
+         played, queued = report.get('played_samples'), report.get('queued_samples')
+-        if (kind not in ('started', 'playing', 'drained', 'interrupted', 'failed')
++        completion = {TEST_CLOCK: 'drained', G1_ESTIMATE_CLOCK: 'estimated_end',
++                      G1_GUARDED_CLOCK: 'tail_elapsed'}[self.clock_source]
++        tail_ms = report.get('tail_ms')
++        if (not isinstance(response, str) or report.get('clock_source') != self.clock_source
++                or kind not in ('started', 'playing', 'interrupted', 'failed', completion)
+                 or type(played) is not int or type(queued) is not int or not 0 <= played <= queued
+-                or (kind == 'drained' and not 0 < played == queued)):
+-            raise SocketProtocolError('软件音频样本回报无效。')
+-        self.session.emit('local.robot_playback', dict(session_id=self.session.id,
++                or (kind == completion and not 0 < played == queued)
++                or (kind == 'tail_elapsed' and (type(tail_ms) is not int or tail_ms <= 0))):
++            raise SocketProtocolError('机身音频样本回执无效。')
++        with self.lock:
++            if response not in self.response_ids or response in self.terminal:
++                return
++            if kind == completion:
++                if response != self.current or not self.output_done:
++                    return
++                if self.hub.g1_live and (self.output_bytes % 2 or played != (self.output_bytes + 2) // 3):
++                    raise SocketProtocolError('机身播完回执的样本数与当前回复不符。')
++                if kind == 'tail_elapsed':
++                    self.completed[response] = played / 16000
++            if kind in ('interrupted', 'failed', completion):
++                self.terminal.add(response)
++        payload = dict(session_id=self.session.id,
+             response_id=response, event=kind, played_samples=played, queued_samples=queued,
+-            sample_rate=16000, clock_source=TEST_CLOCK))
++            sample_rate=16000, clock_source=self.clock_source)
++        if kind == 'tail_elapsed':
++            payload['tail_ms'] = tail_ms
++        self.session.emit('local.robot_playback', payload)
+diff --git a/server.py b/server.py
+index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..fa8562c1e994eef4cab378cfa0c71161e314c123 100644
+--- a/server.py
++++ b/server.py
+@@ -46,7 +46,7 @@ from tour_arrival_wait import TourArrivalGreeting, TourArrivalWait
+ from path_navigation_simulator import PathNavigationSimulator
+ from tour_motion import TourMotion
+ from robot_navigation import ROBOT_NAVIGATION_PATH, RobotNavigationHub
+-from robot_audio import ROBOT_AUDIO_PATH, RobotAudio
++from robot_audio import ROBOT_AUDIO_PATH, RobotAudio, RobotAudioHub
+
+
+ UPSTREAM_HOST = "openspeech.bytedance.com"
+@@ -717,6 +717,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 and not self.tour.closed and not self.tour.error
+                 and audio_active)
+
++    def _require_robot_playback(self, proof):
++        if media := getattr(self, 'robot_audio', None):
++            media.require_playback(proof)
++
+     def emit(self, event_type, payload):
+         if event_type == 'local.tour_departing':
+             self._release_alignments('station_departed')
+@@ -1609,6 +1613,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             if prompt.result is not None:
+                 return {**copy.deepcopy(prompt.result), 'already_requested': True}
+             try:
++                self._require_robot_playback(proof)
+                 prompt.verify(proof)
+                 if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or
+                         self.tour.state.snapshot().phase != 'waiting_start' or self.tour_input_active or
+@@ -2220,6 +2225,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 if self._pending_confirmation():
+                     raise ValueError('正在确认是否跳过本站或结束导览，不能将本轮讲解标记为完成。')
+                 try:
++                    self._require_robot_playback(proof)
+                     changed = self.tour_progress.complete(arrival_id, proof)
+                 except ValueError:
+                     self.trace_transport('tour_completion_rejected', arrival_id=arrival_id,
+@@ -2476,6 +2482,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     if prompt.result is not None:
+                         return {**copy.deepcopy(prompt.result), 'already_requested': True}
+                     try:
++                        self._require_robot_playback(auto_proof.get('proof'))
+                         prompt.verify(auto_proof.get('proof') or {})
+                     except ValueError as exc:
+                         if prompt.status == 'cancelled':
+@@ -3184,8 +3191,10 @@ class Handler(SimpleHTTPRequestHandler):
+                         "file_tools": not bool(getattr(self.server, 'lan_access', None))})
+         elif parsed.path == '/api/robot/status':
+             hub = getattr(self.server, 'robot_navigation', None)
++            media = getattr(self.server, 'robot_audio', None)
+             self._json({'ok': True, 'enabled': hub is not None,
+-                        **(hub.status() if hub else dict(connected=False, ready=False, active=False, owned=False))})
++                        **(hub.status() if hub else dict(connected=False, ready=False, active=False, owned=False)),
++                        **({'body_audio': media.status()} if media and media.g1_live else {})})
+         elif parsed.path in ('/api/audio_ws', '/api/network/ws'):
+             try:
+                 self._audio_websocket(parsed)
+@@ -3328,7 +3337,7 @@ class Handler(SimpleHTTPRequestHandler):
+                 (resume_orchestration != 'client' and not data.get('enable_tour'))):
+             raise ValueError('续讲编排模式需要启用多站点导览。')
+         if audio_backend not in ('browser', 'robot') or (audio_backend == 'robot' and navigation_backend != 'ros2'):
+-            raise ValueError('软件机身音频仅适用于隔离实验室的 ROS 2 导览。')
++            raise ValueError('机身音频需要启用 ROS 2 导览。')
+         if navigation_backend == 'ros2':
+             hub = getattr(self.server, 'robot_navigation', None)
+             if not data.get('enable_tour') or hub is None:
+@@ -3339,7 +3348,9 @@ class Handler(SimpleHTTPRequestHandler):
+                 if audio_backend == 'robot':
+                     media_hub = getattr(self.server, 'robot_audio', None)
+                     if not media_hub or data.get('output_format', DEFAULT_OUTPUT_FORMAT) != DEFAULT_OUTPUT_FORMAT:
+-                        raise ValueError('需要软件音频端和 PCM16 输出。')
++                        raise ValueError('需要机身音频端和 PCM16 输出。')
++                    if media_hub.g1_live and not ipaddress.ip_address(self.client_address[0]).is_loopback:
++                        raise ValueError('请在 Duplex 主机本机启动机身音频导览。')
+                     media = media_hub.claim()
+                 session = STATE.create(data, navigation_setup=setup, robot_audio=media)
+             except Exception:
+@@ -3860,8 +3871,13 @@ def main():
+     parser.add_argument("--lan-access-file", default=str(Path(__file__).with_name('.local') / 'lan-access-code.txt'))
+     parser.add_argument("--lan-cert", help="Optional PEM server certificate for direct LAN HTTPS")
+     parser.add_argument("--lan-key", help="PEM private key paired with --lan-cert")
++    parser.add_argument("--g1-body-audio", action='store_true',
++                        help="Enable the authenticated PC2 microphone and speaker endpoint")
+     args = parser.parse_args()
+
++    robot_token = os.environ.get('DUPLEX_ROBOT_TOKEN')
++    if args.g1_body_audio and (not robot_token or args.host not in ('127.0.0.1', 'localhost')):
++        parser.error('--g1-body-audio requires DUPLEX_ROBOT_TOKEN and a loopback --host')
+     if bool(args.lan_cert) != bool(args.lan_key):
+         parser.error('--lan-cert and --lan-key must be supplied together')
+     if args.lan_cert and not args.lan_host:
+@@ -3875,9 +3891,11 @@ def main():
+     handler = functools.partial(Handler, directory=args.static_dir)
+     with ExitStack() as stack:
+         server = stack.enter_context(QuietThreadingHTTPServer((args.host, args.port), handler))
+-        if robot_token := os.environ.get('DUPLEX_ROBOT_TOKEN'):
++        if robot_token:
+             server.robot_navigation = RobotNavigationHub()
+             server.robot_token = robot_token
++        if args.g1_body_audio:
++            server.robot_audio = RobotAudioHub(g1_live=True)
+         if args.lan_host:
+             host = ipaddress.IPv4Address(args.lan_host)
+             if host.is_unspecified or host.is_loopback or not host.is_private:
+@@ -3895,6 +3913,8 @@ def main():
+                 if robot_token and scheme == 'https':
+                     listener.robot_navigation = server.robot_navigation
+                     listener.robot_token = robot_token
++                    if args.g1_body_audio:
++                        listener.robot_audio = server.robot_audio
+                 threading.Thread(target=listener.serve_forever, daemon=True).start()
+                 stack.callback(listener.shutdown)
+                 print(f'LAN / NAS target: {scheme}://{host}:{listener.server_port}/', flush=True)
+diff --git a/test_robot_audio.py b/test_robot_audio.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..efea2c53f498030812f64ed77bfc2a31a9783695
+--- /dev/null
++++ b/test_robot_audio.py
+@@ -0,0 +1,44 @@
++import base64
++import time
++from unittest.mock import Mock
++
++import pytest
++
++from robot_audio import G1_ESTIMATE_CLOCK, G1_GUARDED_CLOCK, RobotAudio, RobotAudioHub, TEST_CLOCK
++
++
++def play(media, response):
++    for kind, fields in [('started', {}), ('delta', {'audio': base64.b64encode(bytes(960)).decode()}),
++                         ('done', {})]:
++        media.observe(dict(type=f'response.output_audio.{kind}', response_id=response, **fields))
++
++
++@pytest.mark.parametrize('clock,event,can_release', [
++    (G1_ESTIMATE_CLOCK, 'estimated_end', False), (G1_GUARDED_CLOCK, 'tail_elapsed', True),
++])
++def test_only_scoped_guarded_receipt_can_authorize_physical_departure(clock, event, can_release):
++    hub = RobotAudioHub(g1_live=True)
++    assert TEST_CLOCK not in hub.clocks
++    hub.link = 'current-link'
++    hub.capture_ready = True
++    media = RobotAudio(hub, hub.link, clock)
++    media.session = Mock(id='current-session')
++    media.capture_at = time.monotonic()
++    play(media, 'one')
++    play(media, 'two')
++    receipt = dict(event=event, response_id='one', clock_source=clock,
++                   played_samples=320, queued_samples=320, tail_ms=240)
++    proof = dict(response_id='two', scheduled_seconds=.02)
++    media.report(receipt)
++    media.session.emit.assert_not_called()
++    with pytest.raises(ValueError, match='有效机身播完回执'):
++        media.require_playback(proof)
++    media.report(dict(receipt, response_id='two'))
++    media.session.emit.assert_called_once()
++    media.report(dict(receipt, response_id='two'))
++    media.session.emit.assert_called_once()
++    if can_release:
++        media.require_playback(proof)
++        hub.capture_ready = False
++    with pytest.raises(ValueError, match='有效机身播完回执'):
++        media.require_playback(proof)
+diff --git a/tools/headless_tour.cjs b/tools/headless_tour.cjs
+index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37e63b4de6 100644
+--- a/tools/headless_tour.cjs
++++ b/tools/headless_tour.cjs
+@@ -14,7 +14,11 @@ class RemotePcmPlayer {
+   async enqueue() {}
+   async finish() {}
+   async stop() {}
+-  isDrained() { return this.read()?.event === 'drained'; }
++  isDrained() {
++    const report = this.read();
++    return (report?.event === 'drained' && report.clock_source === 'test_sample_clock') ||
++      (report?.event === 'tail_elapsed' && report.clock_source === 'g1_sdk_guard');
++  }
+   playbackSnapshot() {
+     const report = this.read();
+     return report ? {
+@@ -180,7 +184,7 @@ class HeadlessTour {
+       case 'local.robot_playback': {
+         this.reports.set(message.response_id, message);
+         if (message.event === 'failed' && this.duplex.getState().current?.responseId === message.response_id) {
+-          this.duplex.playbackError(this.duplex.current, new Error('软件播放器未能播放此回复'));
++          this.duplex.playbackError(this.duplex.current, new Error('机身播放器未能播放此回复'));
+         }
+         break;
+       }
+@@ -295,6 +299,9 @@ if (require.main === module) {
+       if (event.type === 'local.tour_state') console.log(JSON.stringify({phase: event.state.phase,
+         station: event.state.current_station?.name || event.state.target_station?.name,
+         feedback: event.state.navigation_feedback?.event}));
++      if (event.type === 'local.robot_playback' && ['estimated_end', 'tail_elapsed', 'interrupted', 'failed'].includes(event.event)) {
++        console.log(JSON.stringify(event));
++      }
+     }}).catch(error => {
+       if (!abort.signal.aborted) { console.error(error.message); process.exitCode = 1; }
+     });
+diff --git a/tools/test_g1_headless_ros.py b/tools/test_g1_headless_ros.py
+index 76df16b00e7fe33b98d12ac12bb45960be20c7db..6a38a0a804ae8694f09cba15b85fee6e0228b67e 100644
+--- a/tools/test_g1_headless_ros.py
++++ b/tools/test_g1_headless_ros.py
+@@ -10,11 +10,13 @@ import shutil
+ import subprocess
+ import threading
+ import time
++from unittest.mock import Mock
+
+ import pytest
+
+ from g1_ros_lab import ROOT, create_robot, create_server
+ from test_g1_ros_integration import exchange, wait_for
++from robot_audio import RobotAudioHub
+ import server
+
+
+@@ -56,10 +58,11 @@ class ReplayUpstream:
+
+
+ @contextmanager
+-def running_lab(tmp_path, monkeypatch, *, software_audio):
++def running_lab(tmp_path, monkeypatch, *, software_audio, g1_tail_ms=None):
+     monkeypatch.setattr(server, 'AsyncWebSocketClient', ReplayUpstream)
+     monkeypatch.setattr(server, 'STATE', server.DemoState())
+-    robot, bridge, patch = create_robot(ROOT.parent / 'unitree_g1_duplex_integration', tmp_path,
++    source = Path(os.environ.get('DUPLEX_UNITREE_WORKTREE', ROOT.parent / 'unitree_g1_duplex_integration'))
++    robot, bridge, patch = create_robot(source, tmp_path,
+                                         dwell=.4, moving=True)
+     from g1_nav3d.duplex_media import SoftwareMediaClient
+     from g1_nav3d.speech_frontend import SpeexFrontend
+@@ -71,6 +74,8 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+             robot.spin(.075)
+
+     with create_server(robot, 0, software_audio=software_audio) as http:
++        if g1_tail_ms is not None:
++            http.robot_audio = RobotAudioHub(g1_live=True)
+         threading.Thread(target=http.serve_forever, daemon=True).start()
+         ros_thread = threading.Thread(target=spin, daemon=True)
+         ros_thread.start()
+@@ -84,14 +89,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+             with ExitStack() as stack:
+                 if software_audio:
+                     options = {'frontend': frontend}
+-                    if native_binary := os.environ.get('DUPLEX_NATIVE_SPEAKER'):
+-                        from g1_nav3d.duplex_native_audio import NativePcmDevice, NativeSpeaker
++                    from g1_nav3d.duplex_native_audio import NativePcmDevice, NativeSpeaker
++                    if g1_tail_ms is not None:
++                        options.update(device=NativePcmDevice(Mock(dry_run=False), tail_ms=g1_tail_ms),
++                                       capture_ready=lambda: True)
++                    elif native_binary := os.environ.get('DUPLEX_NATIVE_SPEAKER'):
+                         speaker = stack.enter_context(NativeSpeaker(native_binary))
+                         options['device'] = NativePcmDevice(speaker)
+                     stack.enter_context(SoftwareMediaClient(link + '/api/robot/audio', http.robot_token, **options))
+                 wait_for(lambda: http.robot_navigation.snapshot.get('enabled'))
+                 if software_audio:
+-                    wait_for(lambda: http.robot_audio.link)
++                    wait_for(lambda: http.robot_audio.status()['ready'])
+                 yield base, robot
+         finally:
+             for session in list(server.STATE.sessions.values()):
+@@ -170,9 +178,10 @@ def guide_station(session, index, base, *, interrupt=False):
+     reply(ws, f'resumed-{index}', question_id=f'resume-{index}')
+
+
+-def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monkeypatch):
++@pytest.mark.parametrize('g1_tail_ms', [None, 240], ids=['software-clock', 'guarded-g1-clock'])
++def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monkeypatch, g1_tail_ms):
+     node = node_command()
+-    with running_lab(tmp_path, monkeypatch, software_audio=True) as (base, robot):
++    with running_lab(tmp_path, monkeypatch, software_audio=True, g1_tail_ms=g1_tail_ms) as (base, robot):
+         proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'], cwd=ROOT,
+                                 env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
+@@ -198,6 +207,12 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+             reply(session.ws, 'departure', .85, question_id='consent')
+             time.sleep(.15)
+             assert not robot.manager.queue.active
++            if g1_tail_ms is not None:
++                prompt = session.tour_start_prompt
++                result = exchange(base, '/api/tour/start_complete', dict(session_id=session.id,
++                    tour_id=session.tour.id, prompt_id=prompt.id, proof=dict(response_id='departure',
++                    audio_done=True, playback_drained=True, playback_complete=True, scheduled_seconds=.85)))
++                assert not result['ok'] and '机身播完回执' in result['error']
+             wait_for(lambda: robot.manager.queue.active)
+             guide_station(session, 0, base, interrupt=True)
+             wait_for(lambda: session.tour_departure_prompt)
+@@ -208,6 +223,9 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+             assert (len(robot.missions), len(robot.passed), len(robot.reached)) == (1, 1, 1)
+             assert session.ws.sent_frames > 100
+             assert len(starts) == len(set(starts)) == 2
++            if g1_tail_ms is not None:
++                assert {'departure', 'first-to-second', 'resumed-0', 'narration-1'} <= session.robot_audio.completed.keys()
++                assert 'interrupted-0' not in session.robot_audio.completed
+             assert [s['id'] for s in session.tour.materials.values()] == ['wp-0', 'wp-1']
+             tool(session.ws, 'request_end_tour', 'end')
+             wait_for(lambda: session.tour.state.snapshot().phase == 'ended')

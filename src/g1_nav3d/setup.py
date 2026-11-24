@@ -31,6 +31,7 @@ setup(
         'nav3d_controller = g1_nav3d.controller_node:main',
         'nav3d_tour = g1_nav3d.tour_node:main',
         'nav3d_duplex_bridge = g1_nav3d.duplex_bridge_node:main',
+        'nav3d_duplex_body_audio = g1_nav3d.duplex_body_audio:main',
         'nav3d_asr = g1_nav3d.asr_node:main',
         'nav3d_map_edit = g1_nav3d.map_edit_node:main',
     ]},

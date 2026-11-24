@@ -1,11 +1,15 @@
-"""IPC with the native G1 speaker worker and recorded microphone input."""
+"""IPC with the native G1 speaker worker and its playback receipts."""
 
 import json
 import select
 import subprocess
+import time
 import wave
 
 from .duplex_pcm import FRAME_BYTES, FRAME_SAMPLES, OUTPUT_RATE, SILENCE, SoftwarePcmDevice
+
+
+G1_GUARDED_CLOCK = 'g1_sdk_guard'
 
 
 class NativeSpeaker:
@@ -23,6 +27,9 @@ class NativeSpeaker:
 
     def __exit__(self, *_args):
         self.close()
+
+    def available(self):
+        return self.process is not None and self.process.poll() is None
 
     def close(self):
         process, self.process = self.process, None
@@ -87,24 +94,55 @@ class NativeSpeaker:
 
 
 class NativePcmDevice(SoftwarePcmDevice):
-    def __init__(self, speaker):
+    def __init__(self, speaker, *, tail_ms=0, reference=None, reference_delay_ms=0, clock=time.monotonic):
         self.speaker = speaker
+        self.tail_ms = tail_ms
+        self.reference = reference
+        self.reference_delay = reference_delay_ms / 1000
+        self.clock = clock
+        self.drain_at = float('inf')
+        self.last_ack_ms = None
         super().__init__(sink=self._write, stop_sink=speaker.stop)
         if not speaker.dry_run:
-            self.clock_source = 'sdk_estimate'
+            self.clock_source = G1_GUARDED_CLOCK if tail_ms > 0 else 'sdk_estimate'
 
     def _write(self, pcm):
-        self.speaker.write(self.current['id'], pcm)
+        response_id = self.current['id']
+        submitted_at = self.clock()
+        self.speaker.write(response_id, pcm)
+        acknowledged_at = self.clock()
+        self.last_ack_ms = time.time_ns() // 1_000_000
+        if self.reference is not None:
+            self.reference.add_pcm(response_id, submitted_at + self.reference_delay, pcm)
+        self.drain_at = acknowledged_at + len(pcm) / (2 * OUTPUT_RATE) + self.tail_ms / 1000
+
+    def _drain_ready(self, now):
+        return self.clock_source != G1_GUARDED_CLOCK or now >= self.drain_at
 
     def _event(self, name, item):
         if name == 'drained':
             try:
                 self.speaker.finish()
-                if not self.speaker.dry_run:
+                if self.clock_source == G1_GUARDED_CLOCK:
+                    name = 'tail_elapsed'
+                elif not self.speaker.dry_run:
                     name = 'estimated_end'
             except OSError:
                 name = 'failed'
+        if name in ('interrupted', 'failed') and self.reference is not None:
+            self.reference.stop(item['id'], self.clock())
         super()._event(name, item)
+        if name in ('estimated_end', 'tail_elapsed'):
+            self.events[-1]['sdk_last_ack_ms'] = self.last_ack_ms
+        if name == 'tail_elapsed':
+            self.events[-1]['tail_ms'] = self.tail_ms
+
+    def reset(self):
+        super().reset()
+        self.drain_at = float('inf')
+        self.last_ack_ms = None
+        if self.reference is not None:
+            self.reference.chunks.clear()
 
 
 class WavCapture:

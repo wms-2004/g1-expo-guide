@@ -24,7 +24,7 @@
 
 ## Duplex 语音联调
 
-演示主机使用 Duplex Demo 的 `g1-integration` 分支。首轮由浏览器收放音，PC2 的 `nav3d_duplex_bridge` 经 WSS 交换航点状态和控制请求。在 PC2 的 ROS 2 Python 环境安装 `websockets==16.0`，把 `DUPLEX_ROBOT_URL` 指向主机的 `/api/robot/navigation`，并给两侧配置同一个 `DUPLEX_ROBOT_TOKEN`。[Duplex 主机配置与两站验收](https://gitee.com/zszp/duplex-guide-demo/blob/g1-integration/README.md#L44)
+演示主机使用 Duplex Demo 的 `g1-integration` 分支。可使用浏览器收放音，也可按照下方步骤联调机身音频。PC2 的 `nav3d_duplex_bridge` 经 WSS 交换航点状态和控制请求。在 PC2 的 ROS 2 Python 环境安装 `websockets==16.0`，把 `DUPLEX_ROBOT_URL` 指向主机的 `/api/robot/navigation`，并给两侧配置同一个 `DUPLEX_ROBOT_TOKEN`。[Duplex 主机配置与两站验收](https://gitee.com/zszp/duplex-guide-demo/blob/g1-integration/README.md#L44)
 
 在独立联调环境加载展厅的地图、定位 PCD、导航参数和任务 YAML。联调配置开启 `tour.enabled`，`mission.continuous` 沿用现场值。每个讲解站填写 `narration`。用下列参数启动候选链路，现场核对完毕后再按原操作流程使能运动。
 
@@ -37,9 +37,47 @@ ros2 launch g1_nav3d navigation_ui.launch.py \
 
 - 连续航点由控制器判断到站和停留。逐站由航点管理器确认停稳，收到当站放行后再确认站稳，然后下发下一目标。逐站联调支持顺序放行和取消任务。
 - `tour_backend:=legacy` 启动原语音节点。现场回退先停止并确认机身停稳，再使用归档的固定播报入口。
-- `nav_duplex_pcm_audio --dry-run` 用于无界面软件台架。G1 机身麦克风、回声和实际播完回执须在现场静止联调时核对。
+- `nav_duplex_pcm_audio --dry-run` 用于无界面软件台架。
 
 展厅现场启用前，按 PC2 归档核对 `nav3d-fixed.launch.py` 的覆盖配置、任务下发和原 `START` 预检入口。上面的通用启动命令用于两站联调。
+
+### G1 机身音频实测
+
+浏览器可以关闭。PC2 负责组播收音、回声消除、SDK 播放和导航，Duplex 主机运行会话服务和 Node.js 24 无界面客户端。先禁用运动验证机身收放音，再实走两站。
+
+1. **准备 Duplex 主机。** 在 Duplex `g1-integration` 基线 `5cdd6c4` 的独立工作树应用本分支随附的补丁。`G1_EXPO_CHECKOUT` 指向本仓库的现场检出目录。沿用上节的 WSS 证书和两端共用的 `DUPLEX_ROBOT_TOKEN`。
+
+   ```bash
+   git apply --check "$G1_EXPO_CHECKOUT/tools/duplex-host-body-audio.patch"
+   git apply "$G1_EXPO_CHECKOUT/tools/duplex-host-body-audio.patch"
+   python server.py --host 127.0.0.1 --port 18765 --g1-body-audio \
+     --lan-host "$DUPLEX_LAN_IP" --lan-https-port 18767 \
+     --lan-cert "$DUPLEX_TLS_CERT" --lan-key "$DUPLEX_TLS_KEY"
+   ```
+
+2. **PC2 启动导航和机身音频。** 构建并加载 `g1_nav3d` 与 `g1_velocity_bridge`，确认已安装 `libspeexdsp1`、`libwebrtc-audio-processing1`。用上节命令保持 `auto_enable_motion:=false`，另一终端加载同一 ROS 2 工作区及 WSS 环境。SDK 网口沿用现场配置，收音默认用同一网口和 `192.168.123.161` 组播发送端。不同的收音网口或发送端分别用 `--microphone-interface`、`--microphone-source` 指定。
+
+   ```bash
+   ros2 run g1_nav3d nav3d_duplex_body_audio --interface "$G1_SDK_INTERFACE"
+   ```
+
+3. **静止验证并测量播放尾延迟。** 在 Duplex 主机访问 `/api/robot/status`，确认导航 `ready=true`，机身音频 `body_audio.ready=true`、`clock_source=sdk_estimate`。用同一主机上的另一终端运行下方命令，先从环境提供用于本次通话的 `DUPLEX_API_KEY`。对机身问几个长短不同的问题，听清楚回复，并在播报中插话验证停声。用时间同步的现场录音对照 PC2 的 `sdk_last_ack_ms`，记录最后一帧 SDK 回执到实际停声的最大时差，给该时差留出余量。只观察正常播完的回复来计算该时差。配置 `--echo-delay-ms` 后可复查纯播报时有无自触发和近端短口令是否清晰。
+
+   ```bash
+   curl -fsS http://127.0.0.1:18765/api/robot/status
+   node tools/headless_tour.cjs 'http://127.0.0.1:18765/?arrival=server&resume=server'
+   ```
+
+4. **启用有等待时间的放行。** 结束无界面会话，停止 PC2 音频进程，使用实测并预留余量的毫秒数重启。程序在最后一帧 SDK 回执后等待该帧时长和配置的尾延迟，再报告 `tail_elapsed`。主机核对当前回复、样本数和收音连接，再用现有航点回执释放对应停站。Unitree SDK 的播放指令返回提交结果，实际播完时间需要现场确认。[Unitree AudioClient](https://github.com/unitreerobotics/unitree_sdk2/blob/main/include/unitree/robot/g1/audio/g1_audio_client.hpp#L68)
+
+   ```bash
+   ros2 run g1_nav3d nav3d_duplex_body_audio --interface "$G1_SDK_INTERFACE" \
+     --playback-tail-ms "$G1_PLAYBACK_TAIL_MS"
+   ```
+
+5. **实走两站。** 确认 `clock_source=g1_sdk_guard`，现场按原流程使能运动，再重开无界面会话。核对机身报站是在停稳后，第一站插话时停播且没有提前离站，续讲和出发提示播完后才起步，第二站正常结束。现场记录 `tail_elapsed`、实际最后一个字和起步的顺序。麦克风断流时核对会话关闭和导航停车。
+
+若遇到报站提前放行、无法听清或自触发，先从 PC2 取消任务并撤销运动使能，确认机身实际停稳，再停止无界面会话和 PC2 音频进程。可回到上节的浏览器收放音，或用归档的 `legacy` 入口恢复固定播报。
 
 ## 主要特性
 

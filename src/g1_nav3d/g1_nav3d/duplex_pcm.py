@@ -195,6 +195,9 @@ class SoftwarePcmDevice:
         self._event('interrupted', item)
         self.seal(item)
 
+    def _drain_ready(self, now):
+        return True
+
     def tick(self, now):
         item = self.current
         self.last_reference = SILENCE
@@ -203,6 +206,8 @@ class SoftwarePcmDevice:
         item['played'] += item['inflight']
         item['inflight'] = 0
         if item['finished'] and not item['bytes']:
+            if item['played'] and not self._drain_ready(now):
+                return
             self._event('drained' if item['played'] else 'failed', item)
             self.seal(item)
             return

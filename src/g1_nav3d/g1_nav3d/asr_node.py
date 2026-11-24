@@ -1,11 +1,9 @@
 """Independent MiniMax ASR over G1's official microphone multicast; no motion SDK."""
 from concurrent.futures import ThreadPoolExecutor
-import fcntl
 import json
 import os
 import queue
 import socket
-import struct
 import threading
 import time
 import uuid
@@ -17,6 +15,7 @@ from std_msgs.msg import String
 from std_srvs.srv import SetBool
 
 from .params import load_config
+from .g1_microphone import MICROPHONE_SOURCE, open_microphone, receive_pcm
 from .minimax_client import MiniMaxClient, ProviderError
 from .speech_frontend import EchoReference, SpeexFrontend, UtteranceSegmenter, FRAME, SAMPLES
 from .wake_word import WakeWordGate
@@ -123,22 +122,13 @@ class SpeechRecognition(Node):
             stream = None
             try:
                 interface = self.cfg.get('microphone_interface', 'eth0')
-                stream = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-                address = socket.inet_ntoa(fcntl.ioctl(stream.fileno(), 0x8915,
-                    struct.pack('256s', interface.encode()[:15]))[20:24])
-                stream.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                stream.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 256*1024)
-                stream.bind(('', 5555))
-                stream.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
-                    socket.inet_aton('239.168.123.161')+socket.inet_aton(address))
-                stream.settimeout(.3)
+                stream = open_microphone(interface)
+                source = self.cfg.get('microphone_source', MICROPHONE_SOURCE)
                 next_frame = None
                 while self.alive:
                     try:
-                        pcm, source = stream.recvfrom(16384)
+                        pcm = receive_pcm(stream, source)
                     except socket.timeout:
-                        continue
-                    if source[0] != self.cfg.get('microphone_source', '192.168.123.161'):
                         continue
                     if not pcm or len(pcm) % (SAMPLES*2):
                         continue  # Official G1 stream is 16 kHz mono PCM, no packet header.

@@ -43,6 +43,9 @@ class EchoReference:
                 out[a:b] = pcm[offset+a:offset+b]
         return out
 
+    def add_pcm(self, key, start, pcm):
+        self.chunks.append((key, start, np.frombuffer(pcm, '<i2')))
+
     def stop(self, key, now):
         # Keep already played samples for the acoustic tail, discard future audio.
         self.chunks = deque(((k, t, p[:max(0, min(len(p), int((now-t)*RATE)))])
