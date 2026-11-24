@@ -24,6 +24,12 @@
 
 ## Duplex 语音联调
 
+### 本轮现场语音验收
+
+**G1 全程原地静止，只负责机身收音和播音。** 虚拟底盘按 PC2 原站序走完 13 个播报站，F2 播完后模拟驶向 `S前等待点`，停稳后静默结束导览。现场部署、通过标准和回退步骤见[机身语音现场验收操作清单](docs/g1-body-audio-acceptance.md)。
+
+### 后续真机导航联调
+
 演示主机使用 Duplex Demo 的 `g1-integration` 分支。可使用浏览器收放音，也可按照下方步骤联调机身音频。PC2 的 `nav3d_duplex_bridge` 经 WSS 交换航点状态和控制请求。在 PC2 的 ROS 2 Python 环境安装 `websockets==16.0`，把 `DUPLEX_ROBOT_URL` 指向主机的 `/api/robot/navigation`，并给两侧配置同一个 `DUPLEX_ROBOT_TOKEN`。[Duplex 主机配置与两站验收](https://gitee.com/zszp/duplex-guide-demo/blob/g1-integration/README.md#L44)
 
 在独立联调环境加载展厅的地图、定位 PCD、导航参数和任务 YAML。联调配置开启 `tour.enabled`，`mission.continuous` 沿用现场值。每个讲解站填写 `narration`。用下列参数启动候选链路，现场核对完毕后再按原操作流程使能运动。
@@ -43,13 +49,13 @@ ros2 launch g1_nav3d navigation_ui.launch.py \
 
 ### 展厅 13 站与返程
 
-将 PC2 归档中的 `waypoints-preview.yaml` 复制为 Duplex 任务，保留 S、A1 至 F2 的 13 个播报站和末尾的 `S前等待点`。各播报站沿用原文字讲稿，填在 `narration`。末点按原名称识别为导航终点，坐标和朝向沿用现场任务。
+将 PC2 归档中的 `waypoints-preview.yaml` 复制为 Duplex 任务，保留 S、A1 至 F2 的 13 个播报站和末尾的 `S前等待点`。各播报站沿用原文字讲稿，填在 `narration`。末点按原名称识别为导航终点。虚拟底盘的坐标由验收清单中的命令生成。
 
-收到 F2 当前讲解的完整播放回执后，程序使用既有导航桥自动驶往 `S前等待点`。返程和到点时无自动播报，收到当前返程航点的停稳和完成回执后结束导览。首次现场验收请对照 `tour_return_departure`、实际停稳以及 `tour_ended`，并复核 F2 插话打断后保持停留、续讲播完才返程。
+收到 F2 当前讲解的完整播放回执后，程序使用既有导航桥自动驶往 `S前等待点`。返程和到点时无自动播报，收到当前返程航点的停稳和完成回执后结束导览。本轮用虚拟底盘的停稳状态对照 `tour_return_departure` 和 `tour_ended`，并复核 F2 插话打断后保持停留、续讲播完才返程。
 
-浏览器或机身收放音都使用新版主机补丁 `tools/duplex-host-body-audio.patch`。在干净的 Duplex `g1-integration` 基线 `5cdd6c4` 上应用，步骤见下节。
+浏览器或机身收放音都使用新版主机补丁 `tools/duplex-host-body-audio.patch`。在干净的 Duplex `g1-integration` 基线 `5cdd6c4` 上应用，命令见验收清单第 2 步。
 
-### G1 机身音频实测
+### 后续联调 G1 机身音频与实际行走
 
 浏览器可以关闭。PC2 负责组播收音、回声消除、SDK 播放和导航，Duplex 主机运行会话服务和 Node.js 24 无界面客户端。先禁用运动验证机身收放音，再实走两站。
 
