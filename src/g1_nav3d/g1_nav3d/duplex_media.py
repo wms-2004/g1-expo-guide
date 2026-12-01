@@ -14,11 +14,12 @@ CAPTURE_BATCH_LIMIT = 8
 class SoftwareMediaClient:
     def __init__(self, endpoint, token, *, capture=lambda when, reference: SILENCE, frontend=None, device=None,
                  capture_ready=None, clear_capture=lambda: None, status=lambda message: None,
-                 read_capture_frames=None):
+                 read_capture_frames=None, read_ptt_events=None):
         self.endpoint = endpoint
         self.token = token
         self.capture = capture
         self.read_capture_frames = read_capture_frames
+        self.read_ptt_events = read_ptt_events
         self.frontend = frontend
         self.device = device or SoftwarePcmDevice()
         self.capture_ready = capture_ready
@@ -103,6 +104,8 @@ class SoftwareMediaClient:
         while not self.stop.is_set():
             now = time.monotonic()
             message = dict(owner=owner, clock_source=self.device.clock_source)
+            if self.read_ptt_events is not None:
+                message['capture_mode'] = 'ptt'
             if self.capture_ready is not None:
                 message['capture_ready'] = self.capture_ready()
                 if owner and not message['capture_ready']:
@@ -112,11 +115,20 @@ class SoftwareMediaClient:
                     reference = self.device.last_reference
                     reports = self.device.report()
                     progress = self.device.playback_snapshot()
-                captured = self._capture(frames, now, reference, capture_limit)
-                if len(captured) == 1:
-                    message['capture'] = captured[0]
-                elif captured:
-                    message['captures'] = captured
+                if self.read_ptt_events is not None:
+                    events = self.read_ptt_events(capture_limit)
+                    if events:
+                        message['ptt'] = [
+                            dict(kind=kind, audio=base64.b64encode(pcm).decode('ascii'))
+                            if kind == 'audio' else dict(kind=kind)
+                            for kind, pcm in events
+                        ]
+                else:
+                    captured = self._capture(frames, now, reference, capture_limit)
+                    if len(captured) == 1:
+                        message['capture'] = captured[0]
+                    elif captured:
+                        message['captures'] = captured
                 for report in reports:
                     if report['event'] in ('estimated_end', 'tail_elapsed', 'interrupted', 'failed'):
                         self.status(json.dumps(report, ensure_ascii=False))
@@ -124,6 +136,8 @@ class SoftwareMediaClient:
                     reports.append(progress)
                 progress_sent = progress
                 message['playback'] = reports
+            elif self.read_ptt_events is not None:
+                self.read_ptt_events(capture_limit)
             socket.send(json.dumps(message))
             reply = json.loads(socket.recv(timeout=1.5))
             advertised = reply.get('capture_batch_limit')

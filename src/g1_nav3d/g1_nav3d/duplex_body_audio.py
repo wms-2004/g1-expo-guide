@@ -29,6 +29,8 @@ def main():
     parser.add_argument('--interface', default='eth0', help='Unitree SDK 网口')
     parser.add_argument('--microphone-interface', help='麦克风组播接收网口，默认使用 SDK 网口')
     parser.add_argument('--microphone-source', default=MICROPHONE_SOURCE)
+    parser.add_argument('--rc003-socket', type=Path, default=os.environ.get('DUPLEX_RC003_SOCKET'),
+                        help='PC2 遥控器收音桥的套接字，设置时仅使用遥控器收音')
     parser.add_argument('--playback-tail-ms', type=int, default=0,
                         help='实机标定的播完等待时间，0 只报告估算结果')
     parser.add_argument('--echo-delay-ms', type=int, default=0,
@@ -55,23 +57,32 @@ def main():
 
     try:
         with ExitStack() as stack:
-            microphone = stack.enter_context(G1Microphone(
-                args.microphone_interface or args.interface, source, log=status))
             speaker = stack.enter_context(NativeSpeaker(binary, interface=args.interface))
-            frontend = SpeexFrontend()
-            stack.callback(frontend.close)
-            reference = EchoReference()
-            device = NativePcmDevice(speaker, tail_ms=args.playback_tail_ms, reference=reference,
-                                     reference_delay_ms=args.echo_delay_ms)
+            if args.rc003_socket:
+                from .rc003_capture import Rc003Capture
 
-            def capture_frames(limit):
-                return [(round(stamp * 1_000_000_000), frontend.process(pcm, reference.at(stamp))[0])
-                        for stamp, pcm in microphone.take_frames(limit)]
+                microphone = stack.enter_context(Rc003Capture(args.rc003_socket))
+                device = NativePcmDevice(speaker, tail_ms=args.playback_tail_ms)
+                capture_options = dict(read_ptt_events=microphone.read, capture_ready=speaker.available)
+                status(f'RC003 按键收音，等待 Duplex 会话（{device.clock_source}）')
+            else:
+                microphone = stack.enter_context(G1Microphone(
+                    args.microphone_interface or args.interface, source, log=status))
+                frontend = SpeexFrontend()
+                stack.callback(frontend.close)
+                reference = EchoReference()
+                device = NativePcmDevice(speaker, tail_ms=args.playback_tail_ms, reference=reference,
+                                         reference_delay_ms=args.echo_delay_ms)
 
-            status(f'等待 G1 麦克风和 Duplex 会话（{device.clock_source}）')
-            stack.enter_context(SoftwareMediaClient(endpoint, token, read_capture_frames=capture_frames, device=device,
-                capture_ready=lambda: microphone.ready() and speaker.available(),
-                clear_capture=microphone.clear, status=status))
+                def capture_frames(limit):
+                    return [(round(stamp * 1_000_000_000), frontend.process(pcm, reference.at(stamp))[0])
+                            for stamp, pcm in microphone.take_frames(limit)]
+
+                capture_options = dict(read_capture_frames=capture_frames,
+                                       capture_ready=lambda: microphone.ready() and speaker.available())
+                status(f'等待 G1 麦克风和 Duplex 会话（{device.clock_source}）')
+            stack.enter_context(SoftwareMediaClient(endpoint, token, device=device,
+                clear_capture=microphone.clear, status=status, **capture_options))
             stopped.wait()
     except (OSError, RuntimeError) as exc:
         parser.exit(1, f'机身音频启动失败（{exc}）\n')

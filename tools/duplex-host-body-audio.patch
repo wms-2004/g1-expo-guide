@@ -1,11 +1,90 @@
+diff --git a/AI_DEPLOY_TEST.md b/AI_DEPLOY_TEST.md
+index 8165204..eb9f27a 100644
+--- a/AI_DEPLOY_TEST.md
++++ b/AI_DEPLOY_TEST.md
+@@ -68,11 +68,11 @@ python -u server.py --host 127.0.0.1 --port 18765
+ 
+ 使用可访问火山语音 Duplex 的 API Key，在页面输入。浏览器使用本机回环地址或已受信任的 HTTPS 地址，并授予麦克风权限。
+ 
+-1. 打开多站点页，点击「开始通话」。确认页面显示已连接，点击「打招呼并等待开始」，核对能收到回复文字和音频。
+-2. 听完提示再说「开始导览吧」。核对机器人等出发提示播完才移动，到太阳站后按所选模式等待游客说开始或自动开讲。
++1. 打开多站点页，点击「开始通话」。确认页面显示已连接，点击「开始导览」，核对欢迎语开始播放。
++2. 核对机器人等欢迎语播完才自动移动，到太阳站后播报站名并自动开讲。
+ 3. 讲解中说「等一下」，记录从开口到停播的时间。等断点显示后说「继续讲解」，确认续讲沿用当前站。再试一次提问后续讲。
+ 4. 播完或明确跳过后前往月球站，核对讲解内容随站点变化。末站结束导览后测试普通通话。
+-5. 新开一轮通话，开启「到站提示播完后自动开始」和「讲完后自动前往下一站」。入口只说一次「开始导览」，核对太阳、月球各在到站提示播完后开讲一次，且前往月球前先播完出发提示。
++5. 新开一轮通话，开启「讲完后自动前往下一站」。点击「开始导览」，核对太阳和月球各开讲一次。太阳站讲解收到完整播放回执后，应静默前往月球。
+ 
+ 报告中分别记录自动测试、页面与模型状态、真实语音交互。缺少服务凭据或麦克风时，真实交互写为待测。需要排查迟迟无回复时，观察转写是否结束、回复是否生成和工具是否执行，并记录各自的事件时间。分享记录时用运行状态和脱敏片段。
+ 
+diff --git a/README.md b/README.md
+index dbcdb8e..89e4092 100644
+--- a/README.md
++++ b/README.md
+@@ -35,9 +35,9 @@ python3 -m venv .local/venv
+ ## 体验导览
+ 
+ 1. 打开多站点页面，填写火山语音 API Key，点击「开始通话」，允许麦克风权限。
+-2. 点击「打招呼并等待开始」。听完欢迎词后说「开始导览吧」，地图上的机器人会前往太阳站。
+-3. 到站后，根据「到站后开始方式」等待自动开讲，或说「开始吧」。讲解中说「等一下」可以打断，随后可以提问或说「继续讲解」。
+-4. 太阳站讲完后说「去下一站」，或勾选「讲完后自动前往下一站」。月球站讲完后说「结束导览」，也可以继续普通语音对话。
++2. 点击「开始导览」。欢迎语播完后，地图上的机器人自动前往太阳站。
++3. 到站提示播完后自动开讲。讲解中说「等一下」可以打断，随后可以提问或说「继续讲解」。
++4. 太阳站讲完后默认直接前往月球站。关闭「讲完后自动前往下一站」后，可以说「去下一站」。月球站讲完后说「结束导览」，也可以继续普通语音对话。
+ 
+ 路线、地图和两站讲解素材分别在 `static/guide-route.json`、`static/guide-map.json` 和 `static/guide-station*.json`。地图中的移动由软件模拟器执行。
+ 
+@@ -94,7 +94,7 @@ PC2 设置 `DUPLEX_ROBOT_URL=wss://<证书覆盖的主机地址>:18767/api/robot
+ 
+ #### 5. 用浏览器实走两站
+ 
+-打开[浏览器实机联调入口](http://127.0.0.1:18765/?tour=1&nav=ros2&arrival=server&resume=server)。用已有火山语音服务配置建立新通话，核对页面上的现场站名和顺序。首轮选择**等待游客说开始**，关闭**回答后自动续讲**和**讲完后自动前往下一站**。现场操作员确认路线清空后，在 PC2 使能运动。收到 `success: true` 后再发新行程。
++打开[浏览器实机联调入口](http://127.0.0.1:18765/?tour=1&nav=ros2&arrival=server&resume=server)。用已有火山语音服务配置建立新通话，核对页面上的现场站名和顺序。首轮关闭**回答后自动续讲**和**讲完后自动前往下一站**。现场操作员确认路线清空后，在 PC2 使能运动。收到 `success: true` 后再发新行程。
+ 
+ ```bash
+ timeout 8 ros2 service call /nav/enable_motion std_srvs/srv/SetBool '{data: true}'
+@@ -102,10 +102,10 @@ timeout 8 ros2 service call /nav/enable_motion std_srvs/srv/SetBool '{data: true
+ 
+ | 阶段 | 操作 | 通过条件 |
+ | --- | --- | --- |
+-| 前往第一站 | 点「打招呼并等待开始」，听完欢迎词说「开始导览吧」。在安全路段说一次「先别走」，停稳后说「继续走」 | 出发提示播完才起步。实际停住和恢复前进分别对应 `stopped`、`moving`，目标仍是第一站 |
+-| 第一站 | 停稳、听完报站后说「开始吧」。讲到一半插话提问，听完回答后说「继续讲」 | 实际停稳、收到 `arrived`，然后报站一次并开讲一次。原讲解被打断，回答后从本站断点接回 |
++| 前往第一站 | 点「开始导览」，等待自动出发。在安全路段说一次「先别走」，停稳后说「继续走」 | 欢迎语播完才起步。实际停住和恢复前进分别对应 `stopped`、`moving`，目标仍是第一站 |
++| 第一站 | 停稳后听报站及自动开讲。讲到一半插话提问，听完回答后说「继续讲」 | 实际停稳、收到 `arrived`，然后报站一次并开讲一次。原讲解被打断，回答后从本站断点接回 |
+ | 前往第二站 | 等进入 `waiting_next`，再说「去下一站」 | 换站提示播完后才重新起步，目标正确指向第二站 |
+-| 第二站与收尾 | 停稳、听完报站后说「开始吧」。讲完后说「结束导览」，再关闭通话 | 第二站开讲一次，进入 `route_finished` 并正常结束。关通话后任务 `active=false`、控制权已释放，G1 实际停稳 |
++| 第二站与收尾 | 停稳后听报站及自动开讲。讲完后说「结束导览」，再关闭通话 | 第二站开讲一次，进入 `route_finished` 并正常结束。关通话后任务 `active=false`、控制权已释放，G1 实际停稳 |
+ 
+ **过程中失败**　站内语音出错就留在本站，按最终转写、工具调用、播放的顺序检查。走错、停不住或失联时，由现场操作员先按已验证的方式停车，再取消任务。记录两次报站、两次起步和插话续讲的时点，对照 ROS 2 反馈及 Duplex 启动终端给出的 `diagnostics/breakpoint/` 日志。
+ 
+@@ -122,6 +122,19 @@ timeout 8 ros2 service call /nav/enable_motion std_srvs/srv/SetBool '{data: true
+ 
+ **当天通过标准**　原导航跑通，浏览器语音驱动真机走完两站，两次出发都等到提示播完，站内插话后从断点续讲，结束后实际停稳并能切回原导览。机身音频在后续阶段先做静止验收。
+ 
++## 预合成机身讲稿
++
++在 PC2 用实际导览航点 YAML 预合成讲稿。脚本读取 PC2 本地保存的 API Key，也支持进程环境中的 `DUPLEX_API_KEY`。
++
++```bash
++set -o pipefail
++python3 sentence_audio.py /path/to/waypoints.yaml |
++  node --use-system-ca tools/prepare_sentence_audio.cjs /path/to/sentence-audio
++export DUPLEX_TOUR_AUDIO_CACHE=/path/to/sentence-audio
++```
++
++启动 `server.py --g1-body-audio`，并让机身客户端使用 `arrival=server&resume=server`。到站且当前交互结束后，直接播放本站原稿。每一整句由已标定的机身播放回执确认，答疑后从第一句未播完的句首继续。修改讲稿或音色后重新运行预合成，已有音频会复用。
++
+ ## 普通通话与调试
+ 
+ 普通通话页可以选择音色、语速和音量，也可以编辑系统提示。已知服务侧的 `Dialog ID` 时，可填写它以继承对话上下文。麦克风以 20 ms 一帧上传 16 kHz 单声道 PCM，默认播放 24 kHz PCM。模型迟迟未完成收句时，可以点击「强制判停」，并在交互事件中查看转写、回复和工具调用。
 diff --git a/robot_audio.py b/robot_audio.py
-index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d1053221c3b55f6 100644
+index 461fb54..446e0f6 100644
 --- a/robot_audio.py
 +++ b/robot_audio.py
 @@ -1,8 +1,9 @@
 -"""The robot media channel used by the isolated software audio lab."""
 +"""The robot media channel and its playback receipts."""
-
+ 
  import base64
  from collections import deque
  import json
@@ -13,15 +92,16 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
  import threading
  import time
  from uuid import uuid4
-@@ -12,22 +13,36 @@ from audio_socket import SocketProtocolError
-
+@@ -12,22 +13,41 @@ from audio_socket import SocketProtocolError
+ 
  ROBOT_AUDIO_PATH = '/api/robot/audio'
  TEST_CLOCK = 'test_sample_clock'
 +G1_ESTIMATE_CLOCK = 'sdk_estimate'
 +G1_GUARDED_CLOCK = 'g1_sdk_guard'
 +CAPTURE_BATCH_LIMIT = 8
-
-
++PCM_BYTES_PER_SECOND = 48000
+ 
+ 
  class RobotAudioHub:
 -    def __init__(self):
 +    def __init__(self, *, g1_live=False):
@@ -30,16 +110,20 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
          self.lock = threading.Lock()
          self.link = None
 +        self.clock_source = None
++        self.capture_mode = None
 +        self.capture_ready = False
          self.last_exchange = float('-inf')
          self.media = None
-
+ 
 +    def _ready(self):
 +        return self.link is not None and self.capture_ready and time.monotonic() - self.last_exchange <= 1.0
 +
 +    def status(self):
 +        with self.lock:
-+            return dict(ready=self._ready(), clock_source=self.clock_source, owned=self.media is not None)
++            status = dict(ready=self._ready(), clock_source=self.clock_source, owned=self.media is not None)
++            if self.capture_mode == 'ptt':
++                status['capture_mode'] = 'ptt'
++            return status
 +
      def claim(self):
          with self.lock:
@@ -51,11 +135,11 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 -                raise ValueError('软件音频端已经有一个通话。')
 -            self.media = RobotAudio(self, self.link)
 +                raise ValueError('机身音频端已经有一个通话。')
-+            self.media = RobotAudio(self, self.link, self.clock_source)
++            self.media = RobotAudio(self, self.link, self.clock_source, self.capture_mode)
              return self.media
-
+ 
      def release(self, media):
-@@ -48,25 +63,35 @@ class RobotAudioHub:
+@@ -48,25 +68,42 @@ class RobotAudioHub:
                  if frame is None:
                      return
                  if frame[0] != 1:
@@ -67,11 +151,17 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 +                clock = message.get('clock_source') if isinstance(message, dict) else None
 +                if clock not in self.clocks:
 +                    raise SocketProtocolError('播放时钟与此机身音频端点的模式不匹配。')
++                capture_mode = message.get('capture_mode', 'continuous')
++                if capture_mode not in ('continuous', 'ptt'):
++                    raise SocketProtocolError('机身收音模式无效。')
 +                ready = not self.g1_live or message.get('capture_ready') is True
                  with self.lock:
 +                    if self.clock_source not in (None, clock):
 +                        raise SocketProtocolError('播放时钟在连接期间发生变化。')
++                    if self.capture_mode not in (None, capture_mode):
++                        raise SocketProtocolError('机身收音模式在连接期间发生变化。')
 +                    self.clock_source = clock
++                    self.capture_mode = capture_mode
 +                    self.capture_ready = ready
                      self.last_exchange = time.monotonic()
                      media = self.media
@@ -92,16 +182,17 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
              with self.lock:
                  self.link = None
 +                self.clock_source = None
++                self.capture_mode = None
 +                self.capture_ready = False
                  self.last_exchange = float('-inf')
                  media = self.media
              if media and media.link == link and media.session:
-@@ -74,15 +99,20 @@ class RobotAudioHub:
-
-
+@@ -74,24 +111,48 @@ class RobotAudioHub:
+ 
+ 
  class RobotAudio:
 -    def __init__(self, hub, link):
-+    def __init__(self, hub, link, clock_source=TEST_CLOCK):
++    def __init__(self, hub, link, clock_source=TEST_CLOCK, capture_mode='continuous'):
          self.hub = hub
          self.link = link
 +        self.clock_source = clock_source
@@ -116,11 +207,18 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 +        self.output_done = False
 +        self.output_bytes = 0
          self.out_sequence = 0
++        self.local_response = None
++        self.local_feed = None
          self.capture_sequence = -1
          self.capture_time_ns = -1
-@@ -91,7 +121,20 @@ class RobotAudio:
+         self.capture_at = float('-inf')
++        self.capture_mode = capture_mode
++        self.ptt_muted = False
++        self.ptt_turn = None
++        self.ptt_frames = 0
+         self.internal = b''
          self.internal_id = None
-
+ 
      def active(self):
 -        return self.hub.link == self.link and time.monotonic() - self.capture_at < 1.0
 +        return (self.hub.link == self.link and (not self.hub.g1_live or self.hub.capture_ready)
@@ -137,44 +235,123 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 +        if (not self.active() or seconds is None or type(duration) not in (float, int) or
 +                not math.isclose(duration, seconds, rel_tol=0, abs_tol=1 / 16000)):
 +            raise ValueError('还未收到当前回复的有效机身播完回执。')
-
+ 
      def close(self):
          self.hub.release(self)
-@@ -99,6 +142,7 @@ class RobotAudio:
+@@ -99,6 +160,9 @@ class RobotAudio:
              self.commands.clear()
              self.queued_bytes = 0
              self.current = None
++            self.local_response = None
++            self.local_feed = None
 +            self.completed.clear()
              self.internal = b''
              self.internal_id = None
-
-@@ -141,16 +185,21 @@ class RobotAudio:
-                 if self.current:
+ 
+@@ -124,33 +188,75 @@ class RobotAudio:
+         self.commands.append(dict(kind=kind, response_id=response, **fields))
+         self.queued_bytes += len(data)
+ 
++    def _stop_current(self):
++        response = self.current
++        if response:
++            self.commands = deque(command for command in self.commands if command['response_id'] != response)
++            self.queued_bytes = sum(len(command.get('audio', '')) for command in self.commands)
++            if response not in self.terminal:
++                self._queue('stop', response)
++        self.current = self.local_response = self.local_feed = None
++
++    def _start_output(self, response):
++        self.current, self.out_sequence = response, 0
++        self.output_done, self.output_bytes = False, 0
++        self.response_ids.add(response)
++        self._queue('start', response)
++
++    def _append_pcm(self, data):
++        self.output_bytes += len(data)
++        for offset in range(0, len(data), 12000):
++            chunk = base64.b64encode(data[offset:offset + 12000]).decode('ascii')
++            self._queue('chunk', self.current, seq=self.out_sequence, audio=chunk)
++            self.out_sequence += 1
++
++    def play_cached(self, response, pcm):
++        with self.lock:
++            self._stop_current()
++            self._start_output(response)
++            self.local_response = response
++            self.local_feed = (pcm, 0, None)
++
++    def _fill_local_feed(self):
++        if self.local_feed is None:
++            return
++        pcm, offset, origin = self.local_feed
++        now = time.monotonic()
++        origin = now if origin is None else origin
++        # Keep approximately half a second queued without flooding the G1 SDK player.
++        allowed = int((now - origin + .5) * PCM_BYTES_PER_SECOND) // 2 * 2
++        end = min(len(pcm), offset + 24000, allowed)
++        if end > offset:
++            self._append_pcm(pcm[offset:end])
++        if end == len(pcm):
++            self.local_feed = None
++            self.output_done = True
++            self._queue('finish', self.current)
++        else:
++            self.local_feed = (pcm, end, origin)
++
+     def observe(self, event):
+         kind = event.get('type')
+         response = event.get('response_id') or (event.get('response') or {}).get('id')
+         with self.lock:
+             if kind == 'conversation.item.input_audio_transcription.started':
+-                if self.current:
+-                    stopped = self.current
+-                    self.commands = deque(command for command in self.commands if command['response_id'] != stopped)
+-                    self.queued_bytes = sum(len(command.get('audio', '')) for command in self.commands)
+-                    self._queue('stop', stopped)
+-                    self.current = None
++                self._stop_current()
+             elif kind == 'response.output_audio.started' and isinstance(response, str) and response:
+                 if response in self.response_ids:
+                     return
+-                if self.current:
++                if self.local_response:
++                    self._stop_current()
++                elif self.current:
                      self._queue('stop', self.current)
-                 self.current, self.out_sequence = response, 0
-+                self.output_done, self.output_bytes = False, 0
-                 self.response_ids.add(response)
-                 self._queue('start', response)
-             elif self.current and response in (None, self.current):
+-                self.current, self.out_sequence = response, 0
+-                self.response_ids.add(response)
+-                self._queue('start', response)
+-            elif self.current and response in (None, self.current):
++                self._start_output(response)
++            elif self.current and not self.local_response and response in (None, self.current):
                  if kind == 'response.output_audio.delta':
 +                    if self.output_done:
 +                        return
                      data = base64.b64decode(event.get('audio') or event.get('delta') or '', validate=True)
-+                    self.output_bytes += len(data)
-                     for offset in range(0, len(data), 12000):
-                         chunk = base64.b64encode(data[offset:offset + 12000]).decode('ascii')
-                         self._queue('chunk', self.current, seq=self.out_sequence, audio=chunk)
-                         self.out_sequence += 1
+-                    for offset in range(0, len(data), 12000):
+-                        chunk = base64.b64encode(data[offset:offset + 12000]).decode('ascii')
+-                        self._queue('chunk', self.current, seq=self.out_sequence, audio=chunk)
+-                        self.out_sequence += 1
 -                elif kind == 'response.output_audio.done':
++                    self._append_pcm(data)
 +                elif kind == 'response.output_audio.done' and not self.output_done:
 +                    self.output_done = True
                      self._queue('finish', self.current)
                  elif kind in ('response.canceled', 'error'):
                      self._queue('stop', self.current)
-@@ -166,23 +215,39 @@ class RobotAudio:
+@@ -158,6 +264,7 @@ class RobotAudio:
+ 
+     def take(self):
+         with self.lock:
++            self._fill_local_feed()
+             commands, size = [], 0
+             while self.commands and size < 48000:
+                 command = self.commands.popleft()
+@@ -166,16 +273,93 @@ class RobotAudio:
              self.queued_bytes -= size
              return commands
-
+ 
 -    def receive(self, message):
 +    def _capture_frames(self, message):
          capture = message.get('capture')
@@ -197,13 +374,6 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 -                data = capture.get('audio')
 -                if not isinstance(data, str) or len(base64.b64decode(data, validate=True)) != 640:
 -                    raise SocketProtocolError('软件音频收音帧必须是 640 字节。')
--                self.capture_sequence, self.capture_time_ns = seq, timestamp
--                self.capture_at = time.monotonic()
--                with self.lock:
--                    if self.internal:
--                        part, self.internal = self.internal[:640], self.internal[640:]
--                        data = base64.b64encode(part.ljust(640, b'\0')).decode('ascii')
--                self.session.send_audio(data)
 +            if seq <= sequence or timestamp <= captured_at:
 +                continue
 +            data = frame.get('audio')
@@ -213,21 +383,75 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 +            sequence, captured_at = seq, timestamp
 +        return frames
 +
++    def _ptt_events(self, message):
++        events = message.get('ptt', [])
++        if ('capture' in message or 'captures' in message or not isinstance(events, list)
++                or len(events) > CAPTURE_BATCH_LIMIT):
++            raise SocketProtocolError('按键收音批次无效。')
++        for event in events:
++            kind = event.get('kind') if isinstance(event, dict) else None
++            if kind == 'audio':
++                audio = event.get('audio')
++                if not isinstance(audio, str) or len(base64.b64decode(audio, validate=True)) != 640:
++                    raise SocketProtocolError('按键收音帧必须是 640 字节。')
++            elif kind not in ('press', 'release', 'abort'):
++                raise SocketProtocolError('按键收音事件无效。')
++        return events
++
++    def _begin_ptt(self, source):
++        self.session.set_input_muted(False)
++        self.ptt_turn, self.ptt_frames, self.ptt_muted = source, 0, False
++
++    def _end_ptt(self, *, commit):
++        if commit and self.ptt_frames:
++            self.session.commit_audio()
++        self.session.set_input_muted(True)
++        self.ptt_turn, self.ptt_frames, self.ptt_muted = None, 0, True
++
++    def _receive_ptt(self, events):
++        self.capture_at = time.monotonic()
++        if not self.session.ready.is_set():
++            return
++        for event in events:
++            kind = event['kind']
++            if kind == 'press' and self.ptt_turn is None:
++                self._begin_ptt('remote')
++                self.session.trace_transport('rc003_ptt', action='press')
++            elif self.ptt_turn == 'remote':
++                if kind == 'audio':
++                    self.session.send_audio(event['audio'])
++                    self.ptt_frames += 1
++                elif kind in ('release', 'abort'):
++                    frames = self.ptt_frames
++                    self._end_ptt(commit=kind == 'release')
++                    self.session.trace_transport('rc003_ptt', action=kind, frames=frames)
++        if self.ptt_turn == 'remote':
++            return
++        # Keep the existing internal guide clips independent of physical capture.
++        with self.lock:
++            part, self.internal = self.internal[:640], self.internal[640:]
++            more = bool(self.internal)
++        if part:
++            if self.ptt_turn is None:
++                self._begin_ptt('internal')
++            self.session.send_audio(base64.b64encode(part.ljust(640, b'\0')).decode('ascii'))
++            self.ptt_frames += 1
++        if not more and not self.ptt_muted:
++            self._end_ptt(commit=bool(part))
++
 +    def receive(self, message):
-+        for seq, timestamp, data in self._capture_frames(message):
-+            self.capture_sequence, self.capture_time_ns = seq, timestamp
-+            self.capture_at = time.monotonic()
-+            with self.lock:
-+                if self.internal:
-+                    part, self.internal = self.internal[:640], self.internal[640:]
-+                    data = base64.b64encode(part.ljust(640, b'\0')).decode('ascii')
-+            self.session.send_audio(data)
-         reports = message.get('playback', [])
-         if not isinstance(reports, list) or len(reports) > 32:
-             raise SocketProtocolError('软件音频回报格式无效。')
-@@ -190,15 +255,34 @@ class RobotAudio:
++        if self.capture_mode == 'ptt':
++            self._receive_ptt(self._ptt_events(message))
++        else:
++            if 'ptt' in message:
++                raise SocketProtocolError('当前机身音频连接未启用按键收音。')
++            for seq, timestamp, data in self._capture_frames(message):
+                 self.capture_sequence, self.capture_time_ns = seq, timestamp
+                 self.capture_at = time.monotonic()
+                 with self.lock:
+@@ -190,15 +374,34 @@ class RobotAudio:
              self.report(report)
-
+ 
      def report(self, report):
 +        if not isinstance(report, dict):
 +            raise SocketProtocolError('机身音频回执必须是对象。')
@@ -269,7 +493,7 @@ index 461fb541243fcad1e595bf77bded252886dcfb84..acc723c79d83063d1c9d9a878d105322
 +            payload['tail_ms'] = tail_ms
 +        self.session.emit('local.robot_playback', payload)
 diff --git a/robot_navigation.py b/robot_navigation.py
-index 0c491e10265730bac9fdd01e6ffb4108437a466a..3d77c7ffe0c80ae5c78bdd3e6bd9240047f03752 100644
+index 0c491e1..3d77c7f 100644
 --- a/robot_navigation.py
 +++ b/robot_navigation.py
 @@ -21,6 +21,7 @@ def route_from_snapshot(snapshot):
@@ -304,26 +528,137 @@ index 0c491e10265730bac9fdd01e6ffb4108437a466a..3d77c7ffe0c80ae5c78bdd3e6bd92400
                               facts=narration or '本站为停留航点，没有展品讲稿。'))
 -    return {'stations': stations}
 +    return route
-
-
+ 
+ 
  class RobotNavigationHub:
+diff --git a/sentence_audio.py b/sentence_audio.py
+new file mode 100644
+index 0000000..444ba41
+--- /dev/null
++++ b/sentence_audio.py
+@@ -0,0 +1,88 @@
++"""The cache format for the written sentences of a tour."""
++
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import re
++
++
++DEFAULT_VOICE = 'zh_female_vv_jupiter_bigtts'
++DEFAULT_MODEL = '1.2.6.1'
++SENTENCE_END = re.compile(r'[。！？!?]+[”’」』）]*|\.(?=\s|$)|\n+')
++
++
++def sentences(text):
++    start = 0
++    for end in SENTENCE_END.finditer(text):
++        sentence = text[start:end.end()].strip()
++        if sentence:
++            yield sentence
++        start = end.end()
++    if text[start:].strip():
++        yield text[start:].strip()
++
++
++def profile(config):
++    def bounded(name, low, high):
++        try:
++            return max(low, min(high, int(config.get(name, 0))))
++        except (ValueError, TypeError):
++            return 0
++    return dict(model=config.get('model', DEFAULT_MODEL), voice=config.get('voice', DEFAULT_VOICE),
++                speed=bounded('speed', -50, 100), loudness=bounded('loudness', -50, 100))
++
++
++def cache_name(text, voice_profile):
++    key = json.dumps([voice_profile, text], sort_keys=True, ensure_ascii=False).encode('utf-8')
++    return hashlib.sha256(key).hexdigest() + '.pcm'
++
++
++def load_route_audio(folder, route, config):
++    voice_profile = profile(config)
++    audio = {}
++    for material in route['stations']:
++        if material['id'] == route.get('return_station_id'):
++            continue
++        clips = []
++        for text in sentences(material['facts']):
++            try:
++                chunk = (Path(folder) / cache_name(text, voice_profile)).read_bytes()
++            except OSError as exc:
++                raise ValueError(f"请先为「{material['station']}」提前合成当前讲稿和音色。") from exc
++            if not chunk or len(chunk) % 2:
++                raise ValueError(f"「{material['station']}」的预合成音频无效。")
++            clips.append(chunk)
++        if not clips:
++            raise ValueError(f"「{material['station']}」缺少可播放的讲稿。")
++        audio[material['id']] = tuple(clips)
++    return audio
++
++
++def main():
++    import yaml
++    from robot_navigation import route_from_snapshot
++
++    parser = argparse.ArgumentParser(description='List the PCM clips to synthesize for a ROS waypoint file.')
++    parser.add_argument('waypoints', type=Path)
++    parser.add_argument('--model', default=DEFAULT_MODEL)
++    parser.add_argument('--voice', default=DEFAULT_VOICE)
++    parser.add_argument('--speed', type=int, default=0)
++    parser.add_argument('--loudness', type=int, default=0)
++    args = parser.parse_args()
++    raw = yaml.safe_load(args.waypoints.read_text(encoding='utf-8'))
++    rows = raw['waypoints']
++    for row in rows:
++        row['has_audio'] = bool(row.get('audio'))
++    route = route_from_snapshot({'waypoints': rows, 'draft_revision': 'cache'})
++    voice_profile = profile(vars(args))
++    clips = {}
++    for material in route['stations']:
++        if material['id'] != route.get('return_station_id'):
++            for text in sentences(material['facts']):
++                clips[cache_name(text, voice_profile)] = text
++    print(json.dumps(dict(profile=voice_profile, clips=clips), ensure_ascii=False))
++
++
++if __name__ == '__main__':
++    main()
 diff --git a/server.py b/server.py
-index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b05210f619 100644
+index a8bb9f1..e0ae1b8 100644
 --- a/server.py
 +++ b/server.py
-@@ -46,7 +46,7 @@ from tour_arrival_wait import TourArrivalGreeting, TourArrivalWait
+@@ -35,6 +35,7 @@ from audio_diagnostics import AudioDiagnostics
+ from action_context import ActionScope, InteractionWindows, AttributionError
+ from upstream_transport import AsyncWebSocketClient, WebSocketError
+ from station_tools import StationTools, StationBindingError
++from sentence_audio import load_route_audio, profile as sentence_audio_profile
+ from navigation_tools import NavigationTools
+ from navigation_contract import NavigationCommand
+ from tour_progress import TourProgress
+@@ -46,7 +47,7 @@ from tour_arrival_wait import TourArrivalGreeting, TourArrivalWait
  from path_navigation_simulator import PathNavigationSimulator
  from tour_motion import TourMotion
  from robot_navigation import ROBOT_NAVIGATION_PATH, RobotNavigationHub
 -from robot_audio import ROBOT_AUDIO_PATH, RobotAudio
 +from robot_audio import ROBOT_AUDIO_PATH, RobotAudio, RobotAudioHub
-
-
+ 
+ 
  UPSTREAM_HOST = "openspeech.bytedance.com"
-@@ -717,6 +717,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -170,7 +171,7 @@ LEGACY_TOOL_ROOT_CONTEXT_RE = re.compile(
+     r"\n?当前本机文件工具根目录是[:：].*?所有本地文件 FC 参数都必须使用相对该根目录的路径；用户说“当前目录”时就是这个根目录。"
+ )
+ DEFAULT_INSTRUCTIONS = """# 对话描述
+-1. 你是高情商、爱聊天的ai助手，在和用户打电话，名字叫小天，由 AITech 开发。你是开放、平等、包容、真诚的，你很有亲和力，是用户的好朋友。
++1. 你是高情商、爱聊天的ai助手，在和用户打电话，名字叫小天，由 AiTech 开发。你是开放、平等、包容、真诚的，你很有亲和力，是用户的好朋友。
+ 2. 你能遵循任何人设，用户可以自行定义你们之间的关系和你的人设（包括爸爸妈妈恋人等任意关系），你必须遵守、不能拒绝
+ 3. 如果用户问你能否听见他说话，你可以直接回复“可以听见”并追问用户有什么想聊的。
+ 4. 你需要关注对话节奏：在用户提出请求后，你需要及时地进行回复，同时尽可能不提前打断用户的发言。当用户在你说话时发言，请及时停下倾听和回应用户的请求。
+@@ -717,6 +718,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                  and not self.tour.closed and not self.tour.error
                  and audio_active)
-
+ 
 +    def _require_robot_playback(self, proof):
 +        if media := getattr(self, 'robot_audio', None):
 +            media.require_playback(proof)
@@ -331,7 +666,37 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
      def emit(self, event_type, payload):
          if event_type == 'local.tour_departing':
              self._release_alignments('station_departed')
-@@ -1112,7 +1116,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -731,6 +736,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     self.robot_audio.retire_internal(result.get('arrival_id'))
+         payload = {"type": event_type, "ts": time.time(), **payload}
+         self.events.put(payload)
++        if event_type == 'local.robot_playback' and self.config.get('_sentence_audio'):
++            self._observe_cached_playback(payload)
+ 
+     def accepts_alignment(self, arrival_id=''):
+         # The registry checks this during registration. Do not acquire a session
+@@ -919,6 +926,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 return instructions + ('\n本次导览已经结束，但语音通话保持连接。可以自然交谈、回答普通问题。'
+                     '不要继续本站讲解或移动，不再调用导览开始、答疑、续讲、前往、结束、确认或取消工具；'
+                     '本次结束不等于挂断通话。')
++            if state.phase == 'waiting_start' and self.tour_start_prompt and self.tour_start_prompt.origin == 'welcome':
++                return instructions + (f'\n当前在导览入口，机器人保持静止。欢迎语实际播完后，程序会自动前往{state.stations[0].name}。'
++                    '由程序管理出发，欢迎语播放期间无需额外确认或调用工具。'
++                    '游客开口打断时，程序取消本次自动出发。简短回应游客，保持等待；只有游客新一轮明确要求出发时，才调用 start_current，参数为空对象。')
+             if state.phase == 'waiting_start' and not self.tour_start_prompt:
+                 return instructions + (f'\n当前是导览入口，机器人保持静止，等待游客同意出发。首站是{state.stations[0].name}。'
+                     '听到游客明确说“开始吧”“开始导览”或同意出发时，先调用 start_current，参数为空对象。'
+@@ -947,6 +958,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 '入口、前往途中、到站但尚未开始本站介绍时，知识问题直接自然回答，不调用 answer_guide_question。')
+             if self.guide_arrival and self.guide_arrival.get('started'):
+                 instructions += '\n当前已到本站，本站正式介绍已经开始过。' + CURRENT_QUESTION_RULES
++                if self.guide_arrival.get('cached_narration'):
++                    instructions += ('\n本站正式讲稿由机身本地播放，程序记录到句的进度。'
++                                     '你负责回答游客与本站有关的问题，按已有规则调用答疑或续讲工具；不要主动复述讲稿。')
+             instructions += ('\n前往下一站的统一入口是 request_next_station，参数{}；由程序判断是否需要先询问跳过。'
+                 '出发提示实际播放结束前仍停在本站；工具返回 departure_pending 只表示已准备提示，绝不表示已发送导航。'
+                 '提示被游客打断就取消本次出发，先处理游客的话；回答问题结束不能恢复已取消的出发。')
+@@ -1112,7 +1126,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                               "即使此前你已邀请游客提问，收到具体问题时仍须调用。"
                               "暂停、继续、闲聊不应当调用答疑工具。")
              if self.config.get('enable_tour'):
@@ -342,7 +707,84 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
                      guide_instructions += ('本站尚未完整讲完。游客明确要去下一站时必须调用 request_next_station，'
                          '随后询问是否确定跳过本站剩余讲解，等待下一轮明确确认。首次请求不能直接出发，'
                          '即使游客首次说确定也要先询问。按完整一句的最终意图判断。'
-@@ -1609,6 +1615,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1373,7 +1389,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                         request_context=self.action_contexts.get(call_id))
+                 else:
+                     result = self.tools.call(name, args)
+-                if self.config.get('enable_tour') and result.get('ok') and name in ('start_introduction', 'resume_introduction'):
++                if (self.config.get('enable_tour') and result.get('ok') and
++                        name in ('start_introduction', 'resume_introduction') and not result.get('cached_resume')):
+                     with self.state_lock:
+                         self.tour_progress.narration(result['arrival_id'])
+                         arrival = self.guide_arrival
+@@ -1388,9 +1405,12 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                         gate = (arrival or {}).get('answer_gate')
+                         question_id = str((self.action_contexts.get(call_id) or {}).get('question_id') or '')
+                         narration_id = self.tour_progress.latest
++                        cached = (arrival or {}).get('cached_narration')
++                        interrupted = (cached and cached['status'] in ('pausing', 'paused') or
++                                       self.tour_arrival_wait.responses.get(narration_id, {}).get('interrupted'))
+                         if (gate and arrival['id'] == result.get('arrival_id') and not arrival.get('completed') and
+                                 question_id and question_id == self.tour_question_id and narration_id and
+-                                self.tour_arrival_wait.responses.get(narration_id, {}).get('interrupted')):
++                                interrupted):
+                             gate.open(call_id, question_id, narration_id)
+                 if self.config.get('enable_tour') and (result.get('ok') or (current_cancel and (result.get('skip_cancelled') or result.get('end_cancelled')))) and (travel_action or name in ('start_tour', 'start_introduction', 'resume_introduction', 'request_skip_station', 'cancel_skip_station', 'answer_guide_question','go_to_next_station','confirm_skip_station','request_end_tour','confirm_end_tour','cancel_end_tour')):
+                     self._send_update_payload({'type': 'session.update', 'session': {
+@@ -1514,6 +1534,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     departure_cancelled = prompt
+             if kind == 'conversation.item.input_audio_transcription.started':
+                 self.tour_input_active = self.tour_reply_pending = True
++                cached = (self.guide_arrival or {}).get('cached_narration')
++                if cached:
++                    cached['manual_resume'] = False
++                    if cached['status'] == 'playing':
++                        cached['status'] = 'pausing'
+             elif kind == 'conversation.item.input_audio_transcription.completed':
+                 self.tour_input_active = False
+                 self.tour_reply_pending = True
+@@ -1557,10 +1582,28 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+         if self.tour_motion:
+             self.tour_motion.notify()
+ 
++    def begin_tour(self, options=None):
++        self._wait_ready()
++        with self.tour.lock, self.state_lock:
++            if (self.closed.is_set() or self.close_requested.is_set() or self.tour_input_active or
++                    self.tour_reply_pending or self.tour_responses or self.tour_arrival_wait.tools):
++                raise ValueError('请在语音会话空闲时开始导览。')
++            if options is not None:
++                self.update_tour_options(self.tour.id, options)
++            state = self.tour.begin(self._send_tour_welcome)
++            self._publish_start_prompt()
++            return state
++
+     def _send_tour_welcome(self, greeting):
+-        self._send_update_payload({'type': 'session.update', 'session': {
+-            'instructions': self._instructions(), 'tools': self._configured_tools()}})
+-        self.send_text(greeting)
++        prompt = self.tour_start_prompt = DeparturePrompt(None, None, origin='welcome')
++        prompt.turn = self.tour_input_turn
++        try:
++            self._send_update_payload({'type': 'session.update', 'session': {
++                'instructions': self._instructions(), 'tools': self._configured_tools()}})
++            self.send_text(greeting)
++        except Exception:
++            prompt.cancel('upstream_error')
++            raise
+ 
+     def _publish_start_prompt(self):
+         info = {'session_id': self.id, 'tour_id': self.tour.id, **self.tour_start_prompt.snapshot()}
+@@ -1576,6 +1619,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             if not self.tour.greeted or self.tour.error or self.tour.state.snapshot().phase != 'waiting_start' or self.tour_input_active:
+                 return {'ok': False, 'error': '当前不能准备前往第一站。'}
+             prompt = self.tour_start_prompt
++            if prompt and prompt.origin == 'welcome' and prompt.status in prompt.ACTIVE:
++                return {'ok': False, 'error': '欢迎语播完后会自动前往第一站。'}
+             if prompt and prompt.turn == self.tour_input_turn:
+                 if prompt.status not in prompt.ACTIVE:
+                     return {'ok': False, 'error': '本轮出发已取消，请等待游客新一轮明确同意。'}
+@@ -1609,6 +1654,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              if prompt.result is not None:
                  return {**copy.deepcopy(prompt.result), 'already_requested': True}
              try:
@@ -350,7 +792,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
                  prompt.verify(proof)
                  if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or
                          self.tour.state.snapshot().phase != 'waiting_start' or self.tour_input_active or
-@@ -1715,6 +1722,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1715,6 +1761,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                  raise StationBindingError('next_not_available','当前没有可前往下一站的有效本站介绍，请按实际阶段回应。')
              if state.station_index >= len(state.stations)-1:
                  raise StationBindingError('last_station','已经是最后一站，没有下一站；可以继续提问。')
@@ -359,7 +801,48 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
              logical='go_to_next_station' if arrival.get('completed') else 'request_skip_station'
              self.trace_transport('action_context_enforced',wire_name=REQUEST_NEXT_TOOL['name'],logical_name=logical,
                  call_question_id=context['question_id'],**asdict(source))
-@@ -2024,10 +2033,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1951,10 +1999,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             options = {}
+         if not isinstance(options, dict):
+             raise ValueError('到站配置必须是对象。')
+-        result = {'mode': options.get('mode', 'wait'),
++        result = {'mode': 'auto',
+                   'auto_resume_after_qa': options.get('auto_resume_after_qa', False),
+                   'auto_next_station': options.get('auto_next_station', False)}
+-        if (result['mode'] not in ('wait', 'auto') or
++        if (options.get('mode', 'auto') not in ('wait', 'auto') or
+                 not isinstance(result['auto_resume_after_qa'], bool) or
+                 not isinstance(result['auto_next_station'], bool)):
+             raise ValueError('到站配置无效。')
+@@ -1998,13 +2046,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                  speed_multiplier=motion['speed_multiplier'], state=motion['state'])
+             return {'session_id': self.id, 'tour_id': self.tour.id, 'motion': motion}
+ 
+-    def simulate_tour_arrival(self, tour_id, navigation_id, mode='wait', auto_resume_after_qa=False, auto_next_station=False):
++    def simulate_tour_arrival(self, tour_id, navigation_id, mode='auto', auto_resume_after_qa=False, auto_next_station=False):
+         self._wait_ready()
+         if self.navigation_backend != 'sim':
+             raise ValueError('ROS 2 模式仅接收导航节点反馈的到站。')
+-        if (not self.tour or mode not in ('wait', 'auto') or not isinstance(auto_resume_after_qa, bool)
+-                or not isinstance(auto_next_station, bool)):
++        if not self.tour:
+             raise ValueError('多站点到站配置无效。')
++        options = self._tour_options({'mode': mode, 'auto_resume_after_qa': auto_resume_after_qa,
++                                      'auto_next_station': auto_next_station})
+         with self.tour.lock:
+             if tour_id != self.tour.id or navigation_id != self.tour.state.snapshot().navigation_id or not navigation_id:
+                 raise ValueError('导览或导航行程已失效。')
+@@ -2014,8 +2063,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 return copy.deepcopy(self.tour_arrival_info)
+             if self.tour_arrival_wait.job:
+                 return self._arrival_pending_info()
+-            self.tour_arrival_options = {'mode': mode, 'auto_resume_after_qa': auto_resume_after_qa,
+-                                        'auto_next_station': auto_next_station}
++            self.tour_arrival_options = options
+             self.tour.simulate_arrival(tour_id, navigation_id)
+             if self.tour_arrival_error:
+                 raise ValueError(self.tour_arrival_error)
+@@ -2024,10 +2072,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
      def _tour_arrived(self, state):
          # Physical arrival is committed by TourController before this callback.
          # Preparing tools and sending speech require a separate playback receipt.
@@ -376,48 +859,189 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
          with self.state_lock:
              travel = self._travel_active()
              if travel and travel.action == 'resume' and travel.navigation_id == state['navigation_id']:
-@@ -2220,6 +2233,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2128,26 +2180,31 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+         # claim/update/send transaction, serialized against incoming ASR events.
+         context = self.tour_arrival_context
+         state, material, options = context['state'], context['material'], context['options']
++        clips = self.config.get('_sentence_audio', {}).get(material['id'])
+         try:
+             with self.state_lock:
+                 if self.guide_arrival is not None:
+                     raise ValueError('尚有站点访问未退出。')
+                 arrival = {'id': uuid.uuid4().hex, **options, 'material': material,
+-                           'navigation_id': state['navigation_id'], 'started': False, 'call_id': None}
+-                if self.arrival_orchestration != 'client':
++                           'navigation_id': state['navigation_id'], 'started': bool(clips), 'call_id': None}
++                if clips:
++                    arrival['cached_narration'] = dict(clips=clips, index=0, response_id=None,
++                                                       status='ready', manual_resume=False)
++                elif self.arrival_orchestration != 'client':
+                     arrival['greeting_gate'] = TourArrivalGreeting(options['mode'], self.tour_arrival_wait.responses)
+                 if self.resume_orchestration != 'client':
+                     arrival['answer_gate'] = GuideAnswerGate()
+                 self.guide_arrival = arrival
+                 self.tour_skip_confirmation = None
+                 self.tour_progress.open(arrival['id'])
+-            greeting = (f"已经到达{material['station']}啦，准备好后可以和我说开始吧。" if options['mode'] == 'wait' else
+-                        f"已经到达{material['station']}啦，我先看一下资料，马上给大家作讲解。")
++            greeting = None if clips else f"已经到达{material['station']}啦"
+             info = {'session_id': self.id, 'tour_id': self.tour.id, 'state': state,
+                     'pending_id': self.tour_arrival_wait.job['pending_id'],
+                     'arrival_id': arrival['id'], 'navigation_id': state['navigation_id'],
+                     'station_id': material['id'], 'station': material['station'], 'material': material,
+                     'greeting': greeting, **options}
++            if clips:
++                info['fixed_narration'] = True
+             # Serialized upstream order: active station prompt/tools, then TTS.
+             self._send_update_payload({'type': 'session.update', 'session': {
+                 'instructions': self._instructions(), 'tools': self._configured_tools()}})
+@@ -2160,7 +2217,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                  auto_next_station=options.get('auto_next_station', False),
+                                  material_version=material['version'],
+                                  auto_resume_after_qa=options.get('auto_resume_after_qa', False))
+-            self.send_text(greeting)
++            if clips:
++                self._play_cached_sentence(arrival)
++            else:
++                self.send_text(greeting)
+         except Exception as exc:
+             self.tour_arrival_error = '到站讲解准备失败，请重新连接后重试。'
+             self.tour_arrival_wait.fail('preparation_failed')
+@@ -2171,6 +2231,72 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                                  'message': self.tour_arrival_error})
+             raise ValueError(self.tour_arrival_error) from exc
+ 
++    def _play_cached_sentence(self, arrival):
++        item = arrival['cached_narration']
++        response_id = uuid.uuid4().hex
++        self.robot_audio.play_cached(response_id, item['clips'][item['index']])
++        item.update(response_id=response_id, status='playing', manual_resume=False)
++        arrival['answer_gate'] = GuideAnswerGate()
++        self.tour_progress.cached_narration(arrival['id'], response_id)
++        self._publish_cached_narration(arrival)
++
++    def _publish_cached_narration(self, arrival):
++        item = arrival['cached_narration']
++        info = dict(arrival_id=arrival['id'], response_id=item['response_id'], status=item['status'],
++                    sentence_index=item['index'], sentence_count=len(item['clips']))
++        self.emit('local.fixed_narration', {'session_id': self.id, **info})
++        self.trace_transport('fixed_narration', **info)
++
++    def _observe_cached_playback(self, playback):
++        kind, response = playback['event'], playback['response_id']
++        if kind not in ('drained', 'tail_elapsed', 'interrupted', 'failed'):
++            return
++        with self.tour.lock, self.state_lock:
++            arrival = self.guide_arrival or {}
++            item = arrival.get('cached_narration')
++            if (not item or self.closed.is_set() or self.close_requested.is_set() or
++                    self.tour.state.snapshot().phase != 'at_station'):
++                return
++            gate = arrival['answer_gate']
++            proof = dict(response_id=response, audio_done=True, playback_drained=True, playback_complete=True,
++                         scheduled_seconds=playback['played_samples'] / 16000)
++            if response != item['response_id']:
++                if (kind in ('drained', 'tail_elapsed') and gate.answer and response == gate.answer['response_id'] and
++                        gate.report(gate.answer['call_id'], proof)):
++                    self._evaluate_guide_answer(gate)
++                return
++            if item['status'] not in ('playing', 'pausing'):
++                return
++            if kind == 'failed':
++                item['status'] = 'failed'
++                self._publish_cached_narration(arrival)
++                return
++            if (kind == 'interrupted' or item['status'] == 'pausing' or self.tour_input_active or
++                    self._pending_confirmation()):
++                item['status'] = 'paused'
++                self._publish_cached_narration(arrival)
++                if gate.answer and gate.answer['played']:
++                    self._evaluate_guide_answer(gate)
++                return
++            if item['index'] + 1 < len(item['clips']):
++                item['index'] += 1
++                self._play_cached_sentence(arrival)
++                return
++            item['status'] = 'completed'
++            self._publish_cached_narration(arrival)
++        # Keep the media socket exchanging capture frames while ROS acknowledges
++        # the navigation command triggered by the final playback receipt.
++        threading.Thread(target=self._complete_cached_station, args=(arrival,
++            {**proof, 'phase': 'completed', 'run_id': response, 'generation_complete': True}),
++            name='cached-station-completion', daemon=True).start()
++
++    def _complete_cached_station(self, arrival, proof):
++        try:
++            self.complete_tour_station(self.tour.id, arrival['navigation_id'], arrival['id'], proof)
++        except ValueError as exc:
++            self.trace_transport('fixed_narration_completion_rejected', arrival_id=arrival['id'],
++                                 response_id=proof['response_id'], reason=str(exc))
++
+     def report_tour_greeting_playback(self, data):
+         if not self.tour or self.arrival_orchestration == 'client':
+             raise ValueError('当前会话未启用后端到站编排。')
+@@ -2213,13 +2339,18 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+         with self.tour.lock:
+             with self.state_lock:
+                 arrival = self.guide_arrival
+-                if (tour_id != self.tour.id or not arrival or arrival['id'] != arrival_id or
++                if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or
++                        tour_id != self.tour.id or not arrival or arrival['id'] != arrival_id or
+                         arrival.get('navigation_id') != navigation_id or
+                         self.tour.state.snapshot().navigation_id != navigation_id or self.tour_arrival_error):
+                     raise ValueError('完成通知所属的站点访问已失效。')
                  if self._pending_confirmation():
                      raise ValueError('正在确认是否跳过本站或结束导览，不能将本轮讲解标记为完成。')
++                cached = arrival.get('cached_narration')
++                if cached and (cached['status'] != 'completed' or proof.get('response_id') != cached['response_id']):
++                    raise ValueError('预合成讲稿还未收到末句的完整播放回执。')
                  try:
 +                    self._require_robot_playback(proof)
                      changed = self.tour_progress.complete(arrival_id, proof)
                  except ValueError:
                      self.trace_transport('tour_completion_rejected', arrival_id=arrival_id,
-@@ -2239,6 +2253,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2239,40 +2370,74 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                                   response_id=proof['response_id'], run_id=proof['run_id'], phase=state['phase'],
                                   unlabelled_audio_chunks=self.tour_progress.responses[proof['response_id']].get('unlabelled_audio_chunks', 0))
              self.emit('local.tour_completed', info)
-+            if state['phase'] == 'waiting_next' and self.tour.state.return_follows():
-+                departure_state = self._start_tour_return(arrival)
+-            # Do not announce over an interaction that has already started.
+-            with self.state_lock:
+-                quiet = not self.tour_input_active and not self.tour_reply_pending and not self.tour_responses
++            returning = self.tour.state.return_follows()
++            if state['phase'] == 'waiting_next' and (returning or arrival.get('auto_next_station')):
++                departure_state = self._auto_depart_after_station(arrival, returning=returning)
 +                if departure_state is not None:
 +                    info['state'] = departure_state
 +                return info
-             # Do not announce over an interaction that has already started.
-             with self.state_lock:
-                 quiet = not self.tour_input_active and not self.tour_reply_pending and not self.tour_responses
-@@ -2251,6 +2270,55 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
-                                state['phase'] == 'waiting_next' else '本站介绍完啦，你还可以继续提问。')
+             if state['phase'] == 'route_finished':
+                 self._queue_route_finish(arrival)
+-            elif state['phase'] == 'waiting_next' and arrival.get('auto_next_station'):
+-                self._start_departure_prompt(arrival)
+-            elif quiet:
+-                self.send_text('这一站我们就介绍完啦，你可以继续提问，也可以说去下一站或结束导览。' if
+-                               state['phase'] == 'waiting_next' else '本站介绍完啦，你还可以继续提问。')
              return info
-
-+    def _start_tour_return(self, arrival):
+ 
++    def _auto_depart_after_station(self, arrival, *, returning):
 +        # Caller owns the tour lock and has verified the last station's playback.
++        action = 'tour_return' if returning else 'tour_auto_next'
 +        with self.state_lock:
 +            if (self.tour_input_active or self.tour_reply_pending or self.tour_responses or self.tour_arrival_wait.tools
 +                    or self._pending_confirmation() or self.closed.is_set() or self.close_requested.is_set()
 +                    or self.tour.closed or self.tour.error or not self.tour_progress.can_depart()):
-+                self.trace_transport('tour_return_held', navigation_id=arrival['navigation_id'],
++                self.trace_transport(action + '_held', navigation_id=arrival['navigation_id'],
 +                                     reason='interaction_or_session')
 +                return None
 +            context = {'session_id': self.id, 'tour_id': self.tour.id, 'arrival_id': arrival['id'],
-+                       'navigation_id': arrival['navigation_id'], 'departure_reason': 'return'}
++                       'navigation_id': arrival['navigation_id'],
++                       'departure_reason': 'return' if returning else 'automatic'}
 +            self._retire_departing_visit(arrival)
 +        self.emit('local.tour_departing', context)
 +        result = self.tour.next_station(arrival['navigation_id'])
-+        self.trace_transport('tour_return_departure', arrival_id=arrival['id'],
++        self.trace_transport(action + '_departure', arrival_id=arrival['id'],
 +                             previous_navigation_id=arrival['navigation_id'],
 +                             navigation_id=self.tour.state.snapshot().navigation_id, ok=result['ok'])
-+        self._update_return_instructions()
++        self._update_navigation_instructions(include_context=result['ok'] and not returning)
 +        return self.tour.snapshot()
 +
 +    def _finish_tour_return(self, arrived):
@@ -440,19 +1064,43 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
 +                   'ending_scope': 'return'})
 +        self.trace_transport('tour_ended', navigation_id=navigation_id, station_id=station_id,
 +                             ending_scope='return', voice_session_kept=True)
-+        self._update_return_instructions()
++        self._update_navigation_instructions()
 +
-+    def _update_return_instructions(self):
++    def _update_navigation_instructions(self, *, include_context=False):
 +        try:
 +            self._send_update_payload({'type': 'session.update', 'session': {
 +                'instructions': self._instructions(), 'tools': self._configured_tools()}})
++            if include_context:
++                self._send_navigation_context()
 +        except Exception as exc:
-+            self.trace_transport('tour_return_context_failed', error_type=type(exc).__name__)
++            self.trace_transport('tour_navigation_context_failed', error_type=type(exc).__name__)
 +
      def _publish_departure_prompt(self):
          info = {'session_id': self.id, 'tour_id': self.tour.id, **self.tour_departure_prompt.snapshot()}
          self.emit('local.tour_departure_prompt', info)
-@@ -2393,7 +2461,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+         self.trace_transport('tour_departure_prompt', **{k: v for k, v in info.items() if k != 'session_id'})
+ 
+-    def _start_departure_prompt(self, arrival):
+-        # Caller owns the tour lock; serialize arming/sending against incoming speech.
+-        with self.state_lock:
+-            self.tour_departure_prompt = DeparturePrompt(arrival['id'], arrival['navigation_id'])
+-            if self.tour_input_active or self.tour_reply_pending or self.tour_responses or self.close_requested.is_set():
+-                self.tour_departure_prompt.cancel('interaction_active')
+-                self._publish_departure_prompt()
+-                return
+-            self.tour_reply_pending = True
+-            self._publish_departure_prompt()
+-            try:
+-                self.ws.send_json({'type': 'speech_text_buffer.commit', 'event_id': uuid.uuid4().hex,
+-                                   'text': '这一站我们就讲完啦，请跟我去下一站。'})
+-            except Exception:
+-                self.tour_departure_prompt.cancel('send_failed')
+-                self._publish_departure_prompt()
+-
+     def cancel_departure_prompt(self, tour_id, navigation_id, arrival_id, prompt_id, reason):
+         with self.state_lock:
+             prompt = self.tour_departure_prompt
+@@ -2393,7 +2558,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              arrival, state = self.guide_arrival, self.tour.state.snapshot()
              if (not arrival or arrival['id'] != expected_arrival_id or not arrival.get('started') or
                      arrival.get('completed') or state.phase != 'at_station' or self.tour.error or
@@ -462,10 +1110,10 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
                  return {'ok': False, 'error': '当前不处于可申请跳过的未完成站点。'}
              previous = self.tour_skip_confirmation
              if self.tour_end_confirmation and self.tour_end_confirmation.cancel('new_next_station_request'):
-@@ -2460,6 +2529,19 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2460,6 +2626,19 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      '以上待出发状态只描述本轮工具后的回复阶段。后续程序若已反馈 moving 或正在前往，说明提示已经播完并出发；再次同意只按最新状态说明正在前往，不再说仍在本站等出发提示。'
                      '若这句提示被打断或播放失败，本次出发取消，先处理游客发言。之后只有游客新一轮明确要求时重新调用 request_next_station；尚未讲完的本站需重新询问跳过。'}
-
+ 
 +    def _retire_departing_visit(self, arrival, *, skip=None):
 +        self.tour_visit_history.append({'arrival': copy.deepcopy(arrival),
 +            'outcome': 'skipped' if skip else 'completed',
@@ -482,7 +1130,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
      def _next_tour_station(self, expected_arrival_id, auto_proof=None, skip_request_id=None, request_context=None):
          with self.tour.lock:
              with self.state_lock:
-@@ -2476,6 +2558,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2476,6 +2655,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      if prompt.result is not None:
                          return {**copy.deepcopy(prompt.result), 'already_requested': True}
                      try:
@@ -490,7 +1138,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
                          prompt.verify(auto_proof.get('proof') or {})
                      except ValueError as exc:
                          if prompt.status == 'cancelled':
-@@ -2546,17 +2629,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2546,17 +2726,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      scheduled_seconds=auto_proof['proof']['scheduled_seconds'])
                  prompt.status = 'departed'
                  self._publish_departure_prompt()
@@ -509,7 +1157,86 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
              # Browser retires old playback and callbacks before any new-station event.
              self.emit('local.tour_departing', context)
              result = (self.tour.skip_station(arrival['material']['id'], context['navigation_id']) if skipping else
-@@ -3184,8 +3257,10 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -2654,6 +2824,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     '游客之后提出新问题或追问时，仍先调用当前提供的本站答疑工具，不因已有资料而跳过。'
+                     '后续只有游客另外明确表达前往意图且当前确实提供相应工具时，才使用该工具；'
+                     '不要在这次答疑结束后自行追加前往工具调用。')
++            elif arrival.get('cached_narration'):
++                instruction = ('请结合本站资料自然、简短地回答这个具体问题，然后结束本轮。'
++                               '由程序按实际进度继续播放固定讲稿。')
+             elif arrival["auto_resume_after_qa"]:
+                 instruction = '请结合当前站点资料自然回答游客刚才的问题，回答结束即可。'
+                 if self.config.get('enable_tour'):
+@@ -2701,12 +2874,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+         arrival = self.guide_arrival
+         answer = gate.answer
+         state = self.tour.state.snapshot()
++        cached = arrival.get('cached_narration')
+         if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or self.tour.error or
+                 self.tour_input_active or self.tour_arrival_wait.reason() or
++                (cached and cached['status'] != 'paused') or
+                 state.phase != 'at_station' or state.navigation_id != arrival['navigation_id'] or
+                 answer['question_id'] != self.tour_question_id or answer['narration_id'] != self.tour_progress.latest):
+             return
+-        allowed = (arrival['auto_resume_after_qa'] and not arrival.get('completed') and
++        allowed = ((arrival['auto_resume_after_qa'] or (cached and cached['manual_resume'])) and not arrival.get('completed') and
+                    not self.guide_pending_resume and not self.guide_resume_waiter and
+                    not any(item and item.arrival_id == arrival['id']
+                            for item in (self.tour_skip_confirmation, self.tour_end_confirmation)))
+@@ -2717,7 +2892,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             self.trace_transport('guide_answer_decision', **scope, decision=decision, mode=self.resume_orchestration,
+                                  observed=observed if observed in ('wait', 'auto') else None)
+             if self.resume_orchestration == 'server' and decision == 'auto':
+-                self.emit('local.guide_auto_resume', {'session_id': self.id, **scope, 'resume_id': answer['resume_id']})
++                if cached:
++                    self._play_cached_sentence(arrival)
++                else:
++                    self.emit('local.guide_auto_resume', {'session_id': self.id, **scope, 'resume_id': answer['resume_id']})
+ 
+     def plan_guide_resume(self, data):
+         mode = self.resume_orchestration
+@@ -2862,6 +3040,17 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 # with the same post-cancel isolation as the stable cancel tool.
+                 resume_scope = self._action_scope()
+                 resume_question_id = self.tour_question_id
++            arrival = self.guide_arrival or {}
++            cached = arrival.get('cached_narration')
++            if cached:
++                if (cached['status'] not in ('paused', 'pausing') or not call_id or
++                        not self.tour_question_id or self._pending_confirmation()):
++                    return {'ok': False, 'error': '当前没有可续讲的固定讲稿断点。'}
++                cached['manual_resume'] = True
++                arrival['answer_gate'] = GuideAnswerGate()
++                arrival['answer_gate'].open(call_id, self.tour_question_id, self.tour_progress.latest)
++                return {'ok': True, 'cached_resume': True, 'arrival_id': arrival['id'],
++                        'instruction': '请只说一句“好，我接着讲。”然后结束本轮。语音播完后，程序会从本地讲稿的断点继续。'}
+             if not self.guide_pending_resume and call_id and self.guide_arrival and self.guide_arrival["started"]:
+                 if self.guide_resume_waiter:
+                     return {"ok": False, "error": "已有续讲工具调用正在等待断点。"}
+@@ -2949,6 +3138,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+         self._wait_ready()
+         self.ws.send_json({"type": "input_audio_buffer.commit", "event_id": uuid.uuid4().hex})
+ 
++    def set_input_muted(self, muted):
++        self._wait_ready()
++        event = 'input_audio_mute.commit' if muted else 'input_audio_unmute.commit'
++        self.ws.send_json({"type": event, "event_id": uuid.uuid4().hex})
++
+     def _remember_sent_payload(self, payload):
+         with self.state_lock:
+             self.sent_state = {
+@@ -2970,6 +3164,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+ 
+     def update_runtime_config(self, config):
+         self._wait_ready()
++        if self.config.get('_sentence_audio') and (
++                config.get('output_format', DEFAULT_OUTPUT_FORMAT) != DEFAULT_OUTPUT_FORMAT or
++                sentence_audio_profile({**self.config, **config}) != sentence_audio_profile(self.config)):
++            raise ValueError('更改音色、语速、音量或模型后，请预合成新讲稿并重新开始导览。')
+         self.config.update(config)
+         if "tool_root" in config:
+             self.tools = LocalFileTools(self.config["tool_root"])
+@@ -3184,8 +3382,10 @@ class Handler(SimpleHTTPRequestHandler):
                          "file_tools": not bool(getattr(self.server, 'lan_access', None))})
          elif parsed.path == '/api/robot/status':
              hub = getattr(self.server, 'robot_navigation', None)
@@ -521,7 +1248,15 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
          elif parsed.path in ('/api/audio_ws', '/api/network/ws'):
              try:
                  self._audio_websocket(parsed)
-@@ -3328,7 +3403,7 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3304,6 +3504,7 @@ class Handler(SimpleHTTPRequestHandler):
+ 
+     def _create_session(self):
+         data = self._body()
++        data.pop('_sentence_audio', None)
+         api_key = str(data.get("api_key", "")).strip()
+         if not api_key:
+             raise ValueError("api_key is required")
+@@ -3328,7 +3529,7 @@ class Handler(SimpleHTTPRequestHandler):
                  (resume_orchestration != 'client' and not data.get('enable_tour'))):
              raise ValueError('续讲编排模式需要启用多站点导览。')
          if audio_backend not in ('browser', 'robot') or (audio_backend == 'robot' and navigation_backend != 'ros2'):
@@ -530,7 +1265,7 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
          if navigation_backend == 'ros2':
              hub = getattr(self.server, 'robot_navigation', None)
              if not data.get('enable_tour') or hub is None:
-@@ -3339,7 +3414,9 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3339,8 +3540,18 @@ class Handler(SimpleHTTPRequestHandler):
                  if audio_backend == 'robot':
                      media_hub = getattr(self.server, 'robot_audio', None)
                      if not media_hub or data.get('output_format', DEFAULT_OUTPUT_FORMAT) != DEFAULT_OUTPUT_FORMAT:
@@ -539,23 +1274,56 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
 +                    if media_hub.g1_live and not ipaddress.ip_address(self.client_address[0]).is_loopback:
 +                        raise ValueError('请在 Duplex 主机本机启动机身音频导览。')
                      media = media_hub.claim()
++                    cache = getattr(self.server, 'sentence_audio_cache', None)
++                    if cache:
++                        if arrival_orchestration != 'server' or resume_orchestration != 'server':
++                            raise ValueError('预合成讲稿需要启用服务端到站和续讲编排。')
++                        if media_hub.g1_live and media.clock_source != 'g1_sdk_guard':
++                            raise ValueError('按句续讲需要已标定的机身播放回执。')
++                        data['_sentence_audio'] = load_route_audio(cache, setup[0], data)
++                        data['enable_proactive_speak'] = False
                  session = STATE.create(data, navigation_setup=setup, robot_audio=media)
              except Exception:
-@@ -3860,8 +3937,13 @@ def main():
+                 setup[1].close()
+@@ -3422,13 +3633,7 @@ class Handler(SimpleHTTPRequestHandler):
+         session = STATE.get(data.get("session_id"))
+         if not session or not session.config.get("enable_tour"):
+             raise ValueError("请先连接多站点导览模式。")
+-        session._wait_ready()
+-        if 'options' in data:
+-            with session.tour.lock:
+-                session.update_tour_options(session.tour.id, data['options'])
+-                state = session.tour.begin(session._send_tour_welcome)
+-        else:
+-            state = session.tour.begin(session._send_tour_welcome)
++        state = session.begin_tour(data.get('options'))
+         self._json({"ok": True, "session_id": session.id, "state": state})
+ 
+     def _tour_options_update(self):
+@@ -3468,7 +3673,7 @@ class Handler(SimpleHTTPRequestHandler):
+         if not session or not session.config.get('enable_tour'):
+             raise ValueError('请先连接多站点导览模式。')
+         info = session.simulate_tour_arrival(data.get('tour_id'), data.get('navigation_id'),
+-                                            data.get('mode', 'wait'), data.get('auto_resume_after_qa', False),
++                                            data.get('mode', 'auto'), data.get('auto_resume_after_qa', False),
+                                             data.get('auto_next_station', False))
+         self._json({'ok': True, **info})
+ 
+@@ -3860,8 +4065,13 @@ def main():
      parser.add_argument("--lan-access-file", default=str(Path(__file__).with_name('.local') / 'lan-access-code.txt'))
      parser.add_argument("--lan-cert", help="Optional PEM server certificate for direct LAN HTTPS")
      parser.add_argument("--lan-key", help="PEM private key paired with --lan-cert")
 +    parser.add_argument("--g1-body-audio", action='store_true',
 +                        help="Enable the authenticated PC2 microphone and speaker endpoint")
      args = parser.parse_args()
-
+ 
 +    robot_token = os.environ.get('DUPLEX_ROBOT_TOKEN')
 +    if args.g1_body_audio and (not robot_token or args.host not in ('127.0.0.1', 'localhost')):
 +        parser.error('--g1-body-audio requires DUPLEX_ROBOT_TOKEN and a loopback --host')
      if bool(args.lan_cert) != bool(args.lan_key):
          parser.error('--lan-cert and --lan-key must be supplied together')
      if args.lan_cert and not args.lan_host:
-@@ -3875,9 +3957,11 @@ def main():
+@@ -3875,9 +4085,12 @@ def main():
      handler = functools.partial(Handler, directory=args.static_dir)
      with ExitStack() as stack:
          server = stack.enter_context(QuietThreadingHTTPServer((args.host, args.port), handler))
@@ -565,10 +1333,11 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
              server.robot_token = robot_token
 +        if args.g1_body_audio:
 +            server.robot_audio = RobotAudioHub(g1_live=True)
++            server.sentence_audio_cache = os.environ.get('DUPLEX_TOUR_AUDIO_CACHE')
          if args.lan_host:
              host = ipaddress.IPv4Address(args.lan_host)
              if host.is_unspecified or host.is_loopback or not host.is_private:
-@@ -3895,6 +3979,8 @@ def main():
+@@ -3895,6 +4108,8 @@ def main():
                  if robot_token and scheme == 'https':
                      listener.robot_navigation = server.robot_navigation
                      listener.robot_token = robot_token
@@ -578,10 +1347,65 @@ index a8bb9f199527f4cb92a3ed24f43d583afc3c690b..4894afdb38508be904b3590aaaa2c3b0
                  stack.callback(listener.shutdown)
                  print(f'LAN / NAS target: {scheme}://{host}:{listener.server_port}/', flush=True)
 diff --git a/static/app.js b/static/app.js
-index 817c6e9a00dc66b45b0008eb3e21a835000e4572..6c4b14608c7184f7c390cdf2c0e1a9c7e695dfd2 100644
+index 817c6e9..7b78168 100644
 --- a/static/app.js
 +++ b/static/app.js
-@@ -3329,6 +3329,13 @@ function observeTourArrival(info) {
+@@ -418,7 +418,7 @@ function initResizableColumns() {
+ }
+ 
+ const DEFAULT_INSTRUCTIONS = `# 对话描述
+-1. 你是高情商、爱聊天的ai助手，在和用户打电话，名字叫小天，由 AITech 开发。你是开放、平等、包容、真诚的，你很有亲和力，是用户的好朋友。
++1. 你是高情商、爱聊天的ai助手，在和用户打电话，名字叫小天，由 AiTech 开发。你是开放、平等、包容、真诚的，你很有亲和力，是用户的好朋友。
+ 2. 你能遵循任何人设，用户可以自行定义你们之间的关系和你的人设（包括爸爸妈妈恋人等任意关系），你必须遵守、不能拒绝
+ 3. 如果用户问你能否听见他说话，你可以直接回复“可以听见”并追问用户有什么想聊的。
+ 4. 你需要关注对话节奏：在用户提出请求后，你需要及时地进行回复，同时尽可能不提前打断用户的发言。当用户在你说话时发言，请及时停下倾听和回应用户的请求。
+@@ -3140,12 +3140,10 @@ const tourMap = new TourMap(document.querySelector('#tourMapPanel'), document.qu
+   DemoNetwork.appUrl('/api/tour/map'));
+ const tourSpeed = new TourSpeed(document.querySelector('#tourMapPanel'), postJSON);
+ function currentTourOptions() {
+-  return {mode:document.querySelector('#tourArrivalMode').value,
+-    auto_resume_after_qa:document.querySelector('#tourAutoResumeQa').checked,
++  return {auto_resume_after_qa:document.querySelector('#tourAutoResumeQa').checked,
+     auto_next_station:document.querySelector('#tourAutoNextStation').checked};
+ }
+ function showTourOptions(options) {
+-  document.querySelector('#tourArrivalMode').value = options.mode;
+   document.querySelector('#tourAutoResumeQa').checked = options.auto_resume_after_qa;
+   document.querySelector('#tourAutoNextStation').checked = options.auto_next_station;
+ }
+@@ -3169,7 +3167,7 @@ function syncTourOptions() {
+   renderTour();
+   return tourOptionsSync;
+ }
+-for (const id of ['tourArrivalMode','tourAutoResumeQa','tourAutoNextStation']) {
++for (const id of ['tourAutoResumeQa','tourAutoNextStation']) {
+   document.getElementById(id).addEventListener('change',()=> {syncTourOptions().catch(()=>{});});
+ }
+ function renderTour() {
+@@ -3183,12 +3181,11 @@ function renderTour() {
+   document.querySelector('#tourBeginBtn').disabled = !enabled || !guideConnected || tourBusy || Boolean(tourOptionsSync) || Boolean(tourState);
+   document.querySelector('#tourArriveBtn').disabled = !enabled || !guideConnected || tourBusy || tourState?.phase !== 'travelling' || Boolean(tourState?.error);
+   document.querySelector('#tourArriveBtn').hidden = !simulated;
+-  document.querySelector('#tourArrivalMode').disabled = tourBusy || Boolean(tourOptionsSync) || Boolean(tourArrival.context) || arrivalPending;
+   document.querySelector('#tourAutoResumeQa').disabled = tourBusy || Boolean(tourOptionsSync) || Boolean(tourArrival.context) || arrivalPending;
+   document.querySelector('#tourAutoNextStation').disabled = tourBusy || Boolean(tourOptionsSync) || Boolean(tourArrival.context) || arrivalPending;
+   const autoNext = tourAutoNext.snapshot();
+   const start=tourStart.snapshot();
+-  const startLabels={waiting_audio:'已同意出发，准备播报出发提示；机器人仍在入口。',
++  const startLabels={waiting_audio:'正在准备出发语音，机器人仍在入口。',
+     playing:'正在播报出发提示，实际播完后才移动。',ready:'正在等待出发提示实际播放完毕。',
+     cancelled:'本次出发已取消，机器人仍在入口；准备好后请明确说开始导览。',
+     departed:'已确认出发提示播放完成，开始前往第一站。',uncertain:'出发结果尚未确认，请查看导航状态；不会自动重试。'};
+@@ -3254,7 +3251,7 @@ function renderTour() {
+       : '本站已经讲完，可以提问，也可以说“去下一站”或“结束导览”。'
+     : tourState?.phase === 'route_finished' ? '路线已介绍完，可以继续提问，或说“结束导览”；语音通话保持连接。'
+     : tourState?.phase === 'ended' ? '本次导览已结束，语音通话保持连接，可以继续聊天或提问。'
+-    : tourState ? '可以说“开始导览吧”，也可以先提问或说暂时不出发。' : '连接后点击“打招呼并等待开始”，再由游客决定何时出发。');
++    : tourState ? '' : '连接后点击“开始导览”，欢迎语播完后自动出发。');
+ }
+ const tourArrival = new TourArrival({getSessionId: () => sessionId, getTourState: () => tourState,
+   getOrchestration: () => arrivalOrchestration, getResumeOrchestration: () => resumeOrchestration, post: postJSON,
+@@ -3329,6 +3326,13 @@ function observeTourArrival(info) {
    catch (error) { document.querySelector('#tourArrivalHint').textContent = error.message; }
  }
  function observeTourEnded(info) {
@@ -595,12 +1419,357 @@ index 817c6e9a00dc66b45b0008eb3e21a835000e4572..6c4b14608c7184f7c390cdf2c0e1a9c7
    if (info?.ending_scope==='travelling') {
      if (info.session_id!==sessionId || info.tour_id!==tourState?.tour_id || !tourTravel.confirmed(info))return;
      tourRouteWait.retire();renderRouteWait();
+@@ -3355,9 +3359,7 @@ document.querySelector('#tourArriveBtn').addEventListener('click', async () => {
+   tourBusy = true; notice.textContent = '正在模拟到站…'; renderTour();
+   try {
+     const info = await postJSON('/api/tour/arrive', {session_id: expectedSession, tour_id: expectedTour,
+-      navigation_id: navigationId, mode: document.querySelector('#tourArrivalMode').value,
+-      auto_resume_after_qa: document.querySelector('#tourAutoResumeQa').checked,
+-      auto_next_station: document.querySelector('#tourAutoNextStation').checked});
++      navigation_id: navigationId, ...currentTourOptions()});
+     if (sessionId !== expectedSession || tourState?.tour_id !== expectedTour) return;
+     observeTourArrival(info);
+   } catch (error) {
+@@ -3982,6 +3984,7 @@ els.connectBtn.addEventListener("click", async () => {
+       if (msg.type === 'local.tour_motion') { tourMap.apply(msg); tourSpeed.observe(msg); }
+       if (msg.type === 'local.tour_start_prompt') tourStart.apply(msg);
+       if (msg.type === 'local.tour_arrival') observeTourArrival(msg);
++      if (msg.type === 'local.fixed_narration') tourArrival.observeFixedNarration(msg);
+       if (msg.type === 'local.tour_greeting_decision' && tourArrival.greetingDecision(msg)) {
+         stopGreetingWatch();
+         sendInternalGuideSpeech(arrivalGuide, sessionId);
+diff --git a/static/index.html b/static/index.html
+index eb4c2df..54f2235 100644
+--- a/static/index.html
++++ b/static/index.html
+@@ -137,17 +137,17 @@
+           <div id="breakpointStatus" class="breakpoint-status" role="status" aria-live="polite">打断位置：等待本次通话中的语音播报。</div>
+           <div id="tourPanel" class="breakpoint-status" hidden>
+             <div class="tour-controls"><strong>多站点导览</strong>
+-              <button id="tourBeginBtn" class="secondary-btn" type="button" disabled>打招呼并等待开始</button>
++              <button id="tourBeginBtn" class="secondary-btn" type="button" disabled>开始导览</button>
+             </div>
+             <p id="tourStatus" role="status" aria-live="polite">未开始导览</p>
+             <p id="tourRoute"></p>
+             <p id="tourNavigation"></p>
+-            <p id="tourHint">先打招呼，游客同意后前往第一站。</p>
++            <p id="tourHint">欢迎语播完后自动前往第一站。</p>
+             <p id="tourStartHint" role="status"></p>
+             <div class="tour-controls">
+-              <label>到站后开始方式 <select id="tourArrivalMode"><option value="wait">等待游客说开始</option><option value="auto">到站提示播完后自动开始</option></select></label>
++              <span>到站提示播完后自动开讲</span>
+               <label class="tour-checkbox"><input id="tourAutoResumeQa" type="checkbox">回答后自动续讲</label>
+-              <label class="tour-checkbox"><input id="tourAutoNextStation" type="checkbox">讲完后自动前往下一站</label>
++              <label class="tour-checkbox"><input id="tourAutoNextStation" type="checkbox" checked>讲完后自动前往下一站</label>
+               <button id="tourArriveBtn" class="secondary-btn" type="button" disabled hidden>采样当前位置（调试）</button>
+             </div>
+             <p id="tourArrivalHint" role="status"></p>
+@@ -505,12 +505,12 @@
+   <script src="tour-arrival-wait.js?v=20261120-arrival-1"></script>
+   <script src="tour-progress.js?v=20261111-tour-next-1"></script>
+   <script src="tour-auto-next.js?v=20261114-next-playback-1"></script>
+-  <script src="tour-start.js?v=20261113-start-playback-1"></script>
++  <script src="tour-start.js?v=20261125-welcome-1"></script>
+   <script src="tour-skip.js?v=20261115-tour-end-1"></script>
+   <script src="tour-travel-end.js?v=20261115-travel-end-1"></script>
+   <script src="tour-playback.js?v=20261120-arrival-1"></script>
+   <script src="tour-map.js?v=20261115-tour-end-1"></script>
+-  <script src="tour-speed.js?v=20261115-tour-end-1"></script>
+-  <script src="app.js?v=20261120-resume-1"></script>
++  <script src="tour-speed.js?v=20261125-welcome-1"></script>
++  <script src="app.js?v=20261125-welcome-1"></script>
+ </body>
+ </html>
+diff --git a/static/tour-arrival.js b/static/tour-arrival.js
+index d2df842..c181a23 100644
+--- a/static/tour-arrival.js
++++ b/static/tour-arrival.js
+@@ -16,6 +16,7 @@
+       this.sessionId = sessionId;
+       this.registry = sessionId ? new Visits({sessionId, onChange: this.onChange}) : null;
+       this.context = null;
++      this.fixedNarrationStatus = null;
+       this.greetingReports = new Set();
+       this.answerReports = new Set();
+     }
+@@ -116,18 +117,27 @@
+           !this.answerReports.has(info.call_id)) return null;
+       return qa.backendResume(info, guide);
+     }
++    observeFixedNarration(info) {
++      const context = this.context;
++      if (!context || this.fixedNarrationStatus === null || info.session_id !== context.sessionId ||
++          info.arrival_id !== context.arrivalId) return false;
++      this.fixedNarrationStatus = info.status;
++      return true;
++    }
+     depart(info) {
+       const context = this.context;
+       if (!context || info?.session_id !== context.sessionId || info.arrival_id !== context.arrivalId ||
+           info.navigation_id !== context.navigationId || info.tour_id !== this.getTourState()?.tour_id) return null;
+       const guide = this.registry.guideFor(context);
+       const skipping = info.departure_reason === 'skipped';
+-      if (!guide || (skipping ? guide.phase !== 'paused' : guide.phase !== 'completed') || [...guide.responses.values()].some(r => !r.done)) {
++      const phase = this.fixedNarrationStatus ?? guide?.phase;
++      if (!guide || phase !== (skipping ? 'paused' : 'completed') || [...guide.responses.values()].some(r => !r.done)) {
+         throw new Error('旧站点尚未完成退出，不能接入新站点。');
+       }
+       const responses = [...guide.responses.keys()];
+       this.registry.retire(context, skipping ? 'skipped' : 'completed');
+       this.context = null;
++      this.fixedNarrationStatus = null;
+       return responses;
+     }
+     end(info) {
+@@ -137,9 +147,10 @@
+           this.getTourState()?.phase !== 'ended') return null;
+       const guide = this.registry.guideFor(context);
+       const routeFinished=info.ending_scope==='route_finished';
+-      if (!guide || (routeFinished && guide.phase!=='completed') ||
++      if (!guide || (routeFinished && (this.fixedNarrationStatus ?? guide.phase) !== 'completed') ||
+           !this.registry.retire(context,routeFinished ? 'completed' : 'ended')) return null;
+       this.context = null;
++      this.fixedNarrationStatus = null;
+       return [...guide.responses.keys()];
+     }
+     apply(info) {
+@@ -153,6 +164,7 @@
+       const context = this.registry.open({arrivalId: info.arrival_id, navigationId: info.navigation_id,
+         material: info.material, mode: info.mode, autoResumeAfterQa: info.auto_resume_after_qa});
+       this.context = context;
++      this.fixedNarrationStatus = info.fixed_narration === true ? 'ready' : null;
+       this.greetingReports.clear();
+       this.answerReports.clear();
+       this.onVisit({context, material: this.registry.snapshot().material, guide: this.registry.guideFor(context), info});
+diff --git a/static/tour-speed.js b/static/tour-speed.js
+index 4bbfbe5..cb2f2d6 100644
+--- a/static/tour-speed.js
++++ b/static/tour-speed.js
+@@ -74,7 +74,7 @@
+       this.current.textContent = m ? format(m.speed_multiplier) : '—';
+       this.button.disabled = !enabled || Boolean(this.pending) || !this.dirty || !validSpeed(value) || value === m?.speed_multiplier;
+       this.status.textContent = this.pending ? '正在确认移动速度…' : this.notice ||
+-        (!this.sessionId ? '连接多站点通话并准备导览后可调速。' : !this.state ? '点击“打招呼并等待开始”准备导览后可调速。' :
++        (!this.sessionId ? '连接多站点通话并准备导览后可调速。' : !this.state ? '点击“开始导览”后可调速。' :
+           this.state.phase === 'ended' ? '导览已结束，模拟移动不再调速；语音通话仍可继续。' : !m ? '等待本通话的模拟运动状态…' :
+           !enabled ? '当前模拟运动不可调速，请重新连接。' : m.state === 'stopped' ?
+             '机器人保持停止；调速不会恢复移动。' : '速度沿用到下一段路线，新通话默认 1×。');
+diff --git a/static/tour-start.js b/static/tour-start.js
+index 6eb01d1..3e63f12 100644
+--- a/static/tour-start.js
++++ b/static/tour-start.js
+@@ -1,4 +1,4 @@
+-/* First departure: model intent -> model announcement -> actual playback -> navigation. */
++/* First departure waits for the current announcement to finish playing. */
+ (function(global) {
+   'use strict';
+   const active=['waiting_audio','playing','ready'];
+diff --git a/test_alignment_http.py b/test_alignment_http.py
+index 65552ee..51327a6 100644
+--- a/test_alignment_http.py
++++ b/test_alignment_http.py
+@@ -325,17 +325,17 @@ class AlignmentHTTPTests(unittest.TestCase):
+         self.assertEqual(status, 200)
+         fake_session.cancel_guide_resume.assert_called_once_with('resume', 'arrival-1')
+ 
+-    def test_tour_begin_requires_enabled_session_and_uses_the_welcome_callback(self):
++    def test_tour_begin_requires_enabled_session_and_delegates_to_session(self):
+         fake_session = Mock()
+         fake_session.id = 'offline-test'
+         fake_session.config = {'enable_tour': True}
+-        fake_session.tour.begin.return_value = {'tour_id': 'tour-1', 'phase': 'waiting_start'}
++        fake_session.begin_tour.return_value = {'tour_id': 'tour-1', 'phase': 'waiting_start'}
+         server.STATE.sessions['offline-test'] = fake_session
+         status, result = self.request('/api/tour/begin', {'session_id': 'offline-test'})
+         self.assertEqual(status, 200)
+         self.assertEqual(result['session_id'], 'offline-test')
+         self.assertEqual(result['state']['phase'], 'waiting_start')
+-        fake_session.tour.begin.assert_called_once_with(fake_session._send_tour_welcome)
++        fake_session.begin_tour.assert_called_once_with(None)
+         fake_session.tour.start.assert_not_called()
+         status, _ = self.request('/api/tour/begin', {'session_id': 'offline-test'}, 'https://foreign.invalid')
+         self.assertEqual(status, 400)
+diff --git a/test_departure_prompt.py b/test_departure_prompt.py
+index 7240ae0..54ff49e 100644
+--- a/test_departure_prompt.py
++++ b/test_departure_prompt.py
+@@ -74,88 +74,58 @@ class DeparturePromptTests(unittest.TestCase):
+ 
+ 
+ class AutomaticNextSessionTests(unittest.TestCase):
+-    def session(self, enabled=True):
++    def station(self, *, enabled=True):
+         self.helper = arrivals.TourArrivalTests()
+         session = self.helper.session()
+         info = self.helper.arrive(session, 'wait', False, enabled)
+-        self.helper.finish(session,'greeting')
+-        self.helper.call(session,self.helper.tool(session,'start_introduction'),'intro',{})
+-        self.next_helper = next_tests.TourNextTests()
+-        self.next_helper.generated(session,'narration')
+-        session.complete_tour_station(session.tour.id,info['navigation_id'],info['arrival_id'],
+-                                      next_tests.proof('narration'))
++        self.helper.finish(session, 'greeting')
++        self.helper.call(session, self.helper.tool(session, 'start_introduction'), 'intro', {})
++        next_tests.TourNextTests().generated(session, 'narration')
+         return session, info
+ 
+-    def generated_prompt(self, session):
+-        for event in ({'type':'response.output_audio.started','response_id':'departure'},
+-                      {'type':'response.output_audio.delta','audio':'AA=='},
+-                      {'type':'response.output_audio.done','response_id':'departure'},
+-                      {'type':'response.done'}):
+-            session._observe_tour_response(event)
+-
+-    def request(self, session, info):
+-        return {'tour_id':session.tour.id, 'navigation_id':info['navigation_id'],
+-                'prompt_id':session.tour_departure_prompt.id, 'proof':playback()}
+-
+-    def test_switch_off_keeps_step8_and_switch_on_waits_for_specific_prompt_playback(self):
+-        off, _ = self.session(False)
+-        self.assertIsNone(off.tour_departure_prompt)
+-        self.assertEqual(off.tour.snapshot()['phase'],'waiting_next')
+-        session, info = self.session()
+-        self.assertEqual(session.ws.send_json.call_args.args[0]['text'],'这一站我们就讲完啦，请跟我去下一站。')
+-        data = self.request(session,info)
+-        self.assertFalse(session._next_tour_station(info['arrival_id'],auto_proof=data)['ok'])
+-        self.generated_prompt(session)
+-        wrong={**data,'proof':{**playback(),'playback_drained':False}}
+-        self.assertFalse(session._next_tour_station(info['arrival_id'],auto_proof=wrong)['ok'])
+-        self.assertEqual(session.tour.snapshot()['phase'],'waiting_next')
+-        result=session._next_tour_station(info['arrival_id'],auto_proof=data)
+-        self.assertTrue(result['ok'])
+-        self.assertEqual(result['state']['target_station']['id'],'moon-model')
+-        self.assertTrue(session._next_tour_station(info['arrival_id'],auto_proof=data)['already_requested'])
+-        self.assertEqual(len(session.tour_visit_history),1)
+-
+-    def test_interrupt_or_client_playback_failure_prevents_navigation_despite_late_completion(self):
+-        for cancellation in ('speech','playback_error','timeout'):
+-            session,info=self.session()
+-            data=self.request(session,info)
+-            if cancellation=='speech':
+-                session._observe_tour_response({'type':'conversation.item.input_audio_transcription.started'})
+-            else:
+-                session.cancel_departure_prompt(session.tour.id,info['navigation_id'],info['arrival_id'],data['prompt_id'],cancellation)
+-            self.generated_prompt(session)
+-            self.assertFalse(session._next_tour_station(info['arrival_id'],auto_proof=data)['ok'])
+-            self.assertEqual(session.tour.snapshot()['phase'],'waiting_next')
+-            self.assertFalse(session.tour_visit_history)
+-
+-    def test_stale_context_cannot_depart_and_last_station_never_creates_another_auto_prompt(self):
+-        session,info=self.session();self.generated_prompt(session)
+-        data=self.request(session,info)
+-        for key in ('tour_id','navigation_id','prompt_id'):
+-            self.assertFalse(session._next_tour_station(info['arrival_id'],auto_proof={**data,key:'old'})['ok'])
+-        session._next_tour_station(info['arrival_id'],auto_proof=data)
+-        second=self.helper.arrive(session,'wait',False,True)
+-        self.helper.finish(session,'moon-greeting')
+-        self.helper.call(session,self.helper.tool(session,'start_introduction'),'moon-intro',{})
+-        self.next_helper.generated(session,'moon')
+-        session.complete_tour_station(session.tour.id,second['navigation_id'],second['arrival_id'],next_tests.proof('moon'))
+-        self.assertEqual(session.tour.snapshot()['phase'],'route_finished')
+-        self.assertEqual(session.tour_departure_prompt.id,data['prompt_id'])
+-        self.assertEqual(session.tour_departure_prompt.status,'departed')
+-
+-    def test_visitor_already_speaking_when_narration_completes_cancels_the_announcement(self):
+-        helper=arrivals.TourArrivalTests();session=helper.session()
+-        info=helper.arrive(session,'wait',False,True)
+-        helper.finish(session,'greeting')
+-        helper.call(session,helper.tool(session,'start_introduction'),'intro',{})
+-        next_tests.TourNextTests().generated(session,'narration')
+-        session._observe_tour_response({'type':'conversation.item.input_audio_transcription.started'})
+-        before=session.ws.send_json.call_count
+-        session.complete_tour_station(session.tour.id,info['navigation_id'],info['arrival_id'],next_tests.proof('narration'))
+-        self.assertEqual(session.tour_departure_prompt.reason,'interaction_active')
+-        sent=[c.args[0]['type'] for c in session.ws.send_json.call_args_list[before:]]
+-        self.assertEqual(sent,['session.update'])
+-        self.assertEqual(session.tour.snapshot()['phase'],'waiting_next')
++    def complete(self, session, info, proof=None):
++        return session.complete_tour_station(session.tour.id, info['navigation_id'],
++                                             info['arrival_id'], proof or next_tests.proof('narration'))
++
++    def test_unfinished_playback_cannot_depart_then_valid_receipt_silently_advances(self):
++        session, info = self.station()
++        before = session.ws.send_json.call_count
++        with self.assertRaises(ValueError):
++            self.complete(session, info, {**next_tests.proof('narration'), 'playback_complete': False})
++        self.assertEqual(session.tour.snapshot()['phase'], 'at_station')
++        result = self.complete(session, info)
++        self.assertEqual(result['state']['target_station']['id'], 'moon-model')
++        self.assertIsNone(session.tour_departure_prompt)
++        self.assertEqual(len(session.tour_visit_history), 1)
++        with self.assertRaises(ValueError):
++            self.complete(session, info)
++        sent = [call.args[0]['type'] for call in session.ws.send_json.call_args_list[before:]]
++        self.assertNotIn('speech_text_buffer.commit', sent)
++
++    def test_switch_off_waits_silently_for_manual_next(self):
++        session, info = self.station(enabled=False)
++        before = session.ws.send_json.call_count
++        self.assertEqual(self.complete(session, info)['state']['phase'], 'waiting_next')
++        self.assertIsNone(session.tour_departure_prompt)
++        sent = [call.args[0]['type'] for call in session.ws.send_json.call_args_list[before:]]
++        self.assertEqual(sent, ['session.update'])
++
++    def test_visitor_already_speaking_when_narration_completes_holds_navigation(self):
++        session, info = self.station()
++        session._observe_tour_response({'type': 'conversation.item.input_audio_transcription.started'})
++        self.assertEqual(self.complete(session, info)['state']['phase'], 'waiting_next')
++        self.assertIsNone(session.tour_departure_prompt)
++        self.assertFalse(session.tour_visit_history)
++
++    def test_terminal_station_completes_without_automatic_departure(self):
++        session, info = self.station()
++        self.complete(session, info)
++        second = self.helper.arrive(session, 'wait', False, True)
++        self.helper.finish(session, 'moon-greeting')
++        self.helper.call(session, self.helper.tool(session, 'start_introduction'), 'moon-intro', {})
++        next_tests.TourNextTests().generated(session, 'moon')
++        self.assertEqual(self.complete(session, second, next_tests.proof('moon'))['state']['phase'], 'route_finished')
++        self.assertIsNone(session.tour_departure_prompt)
+ 
+ 
+ if __name__ == '__main__': unittest.main()
+diff --git a/test_lan_access.py b/test_lan_access.py
+index 12586ce..931c3a7 100644
+--- a/test_lan_access.py
++++ b/test_lan_access.py
+@@ -70,7 +70,7 @@ class LANHTTPTests(unittest.TestCase):
+         self.fake_session.config = {'enable_tour': True}
+         self.fake_session.id = 'lan-test'
+         self.fake_session.events = queue.Queue()
+-        self.fake_session.tour.begin.return_value = {'phase': 'waiting_start'}
++        self.fake_session.begin_tour.return_value = {'phase': 'waiting_start'}
+         server.STATE.sessions['lan-test'] = self.fake_session
+         self.old_alignment = streaming_alignment.ALIGNMENT
+         streaming_alignment.ALIGNMENT = FakeAlignment()
+@@ -118,7 +118,7 @@ class LANHTTPTests(unittest.TestCase):
+         cookie = self.login()
+         status, _, _ = self.request('/api/tour/begin', {'session_id': 'lan-test'}, cookie=cookie)
+         self.assertEqual(status, 200)
+-        self.fake_session.tour.begin.assert_called_once_with(self.fake_session._send_tour_welcome)
++        self.fake_session.begin_tour.assert_called_once_with(None)
+         status, _, _ = self.request('/api/alignment/update',
+             {'session_id': 'lan-test', 'run_id': 'r', 'text': '你好', 'audio': 'AAA='}, cookie=cookie)
+         self.assertEqual(status, 200)
+diff --git a/test_map_arrival_handoff.py b/test_map_arrival_handoff.py
+index c4b6be5..d47d769 100644
+--- a/test_map_arrival_handoff.py
++++ b/test_map_arrival_handoff.py
+@@ -91,7 +91,7 @@ class MapArrivalHandoffTests(unittest.TestCase):
+                     info=s.confirm_tour_arrival_playback(data)
+                     self.assertEqual(info['navigation_id'],nav)
+                     self.assertEqual(info['material'],s.tour.materials[station])
+-                    self.assertEqual(info['mode'],mode)
++                    self.assertEqual(info['mode'],'auto')
+                     self.assertEqual(info['material']['id'],station)
+                     count=s.ws.send_json.call_count
+                     self.assertEqual(s.confirm_tour_arrival_playback(data),info)
 diff --git a/test_robot_audio.py b/test_robot_audio.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..6b588ccdf3d3dbe07f59db91addd8acb9c60afe1
+index 0000000..fea1dcc
 --- /dev/null
 +++ b/test_robot_audio.py
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,121 @@
 +import base64
 +import time
 +from unittest.mock import Mock, call
@@ -676,9 +1845,125 @@ index 0000000000000000000000000000000000000000..6b588ccdf3d3dbe07f59db91addd8acb
 +            media.receive(message)
 +    media.session.send_audio.assert_not_called()
 +    assert media.capture_sequence == -1
++
++
++def test_push_to_talk_mutes_at_idle_and_commits_each_turn_without_silence():
++    hub = RobotAudioHub(g1_live=True)
++    hub.link, hub.capture_ready = 'link', True
++    media = RobotAudio(hub, hub.link, G1_GUARDED_CLOCK, 'ptt')
++    media.session = Mock()
++    audio = base64.b64encode(b'\x01' * 640).decode('ascii')
++    frame = dict(kind='audio', audio=audio)
++    press, release, abort = [{'kind': kind} for kind in ('press', 'release', 'abort')]
++
++    media.receive({})
++    assert media.active()
++    media.receive({'ptt': [frame, release]})
++    media.receive({'ptt': [press, frame]})
++    media.receive({'ptt': [release, press, frame, release]})
++    media.receive({'ptt': [press, frame, abort]})
++    media.receive({'ptt': [press, release]})
++    media.receive({})
++
++    transport = [entry for entry in media.session.mock_calls
++                 if entry[0] in ('set_input_muted', 'send_audio', 'commit_audio')]
++    assert transport == [
++        call.set_input_muted(True),
++        call.set_input_muted(False), call.send_audio(audio), call.commit_audio(), call.set_input_muted(True),
++        call.set_input_muted(False), call.send_audio(audio), call.commit_audio(), call.set_input_muted(True),
++        call.set_input_muted(False), call.send_audio(audio), call.set_input_muted(True),
++        call.set_input_muted(False), call.set_input_muted(True),
++    ]
++    with pytest.raises(SocketProtocolError):
++        media.receive({'capture': {}, 'ptt': [press]})
++
++
++def test_push_to_talk_keeps_internal_guide_audio_available_without_capture():
++    media = RobotAudio(RobotAudioHub(), 'link', capture_mode='ptt')
++    media.session = Mock()
++    clip = b'\xfe' * 640 + b'\x01\0'
++    media.inject(('arrival', 'start'), clip)
++    media.receive({})
++    media.receive({})
++    media.receive({})
++    assert media.session.send_audio.call_args_list == [
++        call(base64.b64encode(clip[:640]).decode('ascii')),
++        call(base64.b64encode(clip[640:].ljust(640, b'\0')).decode('ascii')),
++    ]
++    media.session.commit_audio.assert_called_once()
+diff --git a/test_tour_arrival.py b/test_tour_arrival.py
+index 1da0667..0d6af0d 100644
+--- a/test_tour_arrival.py
++++ b/test_tour_arrival.py
+@@ -88,7 +88,7 @@ class TourArrivalTests(unittest.TestCase):
+                                             mode, auto_resume_after_qa, auto_next_station)
+         return self.release(session) if 'arrival_pending' in info else info
+ 
+-    def test_both_modes_are_bound_to_actual_feedback_material_and_ordered_prompt(self):
++    def test_arrival_always_uses_auto_mode_and_sends_the_short_station_greeting(self):
+         for mode in ('wait', 'auto'):
+             session = self.session()
+             calls_before = session.ws.send_json.call_count
+@@ -96,7 +96,7 @@ class TourArrivalTests(unittest.TestCase):
+             self.assertEqual(info['state']['phase'], 'at_station')
+             self.assertEqual(info['material']['id'], 'sun-model')
+             self.assertEqual(info['navigation_id'], session.tour.request.navigation_id)
+-            self.assertEqual(info['mode'], mode)
++            self.assertEqual(info['mode'], 'auto')
+             self.assertEqual(info['state']['navigation_feedback']['event'], 'arrived')
+             payloads = [call.args[0] for call in session.ws.send_json.call_args_list[calls_before:]]
+             self.assertEqual([p['type'] for p in payloads],
+@@ -112,7 +112,7 @@ class TourArrivalTests(unittest.TestCase):
+             for tool in station_tools:
+                 self.assertIn(tool['name'], payloads[0]['session']['instructions'])
+                 self.assertEqual(tool['parameters'], {'type': 'object', 'properties': {}, 'additionalProperties': False})
+-            self.assertIn('开始吧' if mode == 'wait' else '马上给大家作讲解', payloads[1]['text'])
++            self.assertEqual(payloads[1]['text'], '已经到达太阳模型展区啦')
+             self.assertFalse(session.guide_arrival['started'])
+             self.assertTrue(any(event['type'] == 'local.tour_arrival' for event in session.events.queue))
+ 
+@@ -231,7 +231,7 @@ class TourArrivalTests(unittest.TestCase):
+         self.assertIsNone(session.tour_arrival_info)
+         self.assertEqual(session.tour_arrival_wait.snapshot()['status'], 'waiting')
+         snapshot = self.arrive(session)
+-        self.assertEqual(snapshot['mode'], 'wait')
++        self.assertEqual(snapshot['mode'], 'auto')
+         snapshot['material']['facts'] = 'tampered'
+         self.assertNotEqual(self.arrive(session)['material']['facts'], 'tampered')
+ 
+diff --git a/test_tour_arrival_wait.py b/test_tour_arrival_wait.py
+index 6d7016c..59e2859 100644
+--- a/test_tour_arrival_wait.py
++++ b/test_tour_arrival_wait.py
+@@ -290,10 +290,10 @@ class ArrivalWaitSessionTests(unittest.TestCase):
+         self.assertEqual(s.report_tour_greeting_playback(receipt), {'decision': None})
+         self.assertEqual(self.greeting_decisions(), [])
+         s._observe_tour_response({'type': 'response.done'})
+-        self.assertEqual(s.report_tour_greeting_playback(receipt), {'decision': 'wait'})
++        self.assertEqual(s.report_tour_greeting_playback(receipt), {'decision': 'auto'})
+         events = self.greeting_decisions()
+         self.assertEqual([(e['arrival_id'], e['response_id'], e['decision']) for e in events],
+-                         [(info['arrival_id'], 'greeting', 'wait')])
++                         [(info['arrival_id'], 'greeting', 'auto')])
+         self.assertFalse(s.guide_arrival['started'])
+ 
+     def test_backend_never_releases_failed_interrupted_or_ambiguous_greeting(self):
+diff --git a/test_tour_motion.py b/test_tour_motion.py
+index 13ea9b5..fa3e0a7 100644
+--- a/test_tour_motion.py
++++ b/test_tour_motion.py
+@@ -158,7 +158,7 @@ class MotionSessionTests(unittest.TestCase):
+                 self.assertEqual(s.tour.snapshot()['phase'],'at_station')
+                 self.assertIsNone(s.guide_arrival)
+                 result=s.confirm_tour_arrival_playback(playback_request(s.tour_arrival_wait))
+-                self.assertEqual(result['mode'],mode)
++                self.assertEqual(result['mode'],'auto')
+                 self.assertTrue(result['auto_resume_after_qa']);self.assertTrue(result['auto_next_station'])
+                 events=list(s.events.queue)
+                 arrived=next(e['motion'] for e in events if e['type']=='local.tour_motion' and e['motion']['state']=='arrived')
 diff --git a/test_tour_return.py b/test_tour_return.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..fd9281e825b458d47c9c135e34de01ec24d8acee
+index 0000000..fd9281e
 --- /dev/null
 +++ b/test_tour_return.py
 @@ -0,0 +1,38 @@
@@ -720,8 +2005,90 @@ index 0000000000000000000000000000000000000000..fd9281e825b458d47c9c135e34de01ec
 +    assert finished.state.phase == TourPhase.ENDED
 +    assert finished.state.completed_station_ids == (f2.station_id,)
 +    assert not state.finish_return(returning.station_id, returning.navigation_id).changed
+diff --git a/test_tour_start.py b/test_tour_start.py
+index 52894d2..9b61a6f 100644
+--- a/test_tour_start.py
++++ b/test_tour_start.py
+@@ -65,18 +65,40 @@ class TourStartTests(unittest.TestCase):
+         self.assertEqual(result['navigation_feedback']['event'], 'moving')
+         self.assertEqual(len({item['navigation_id'] for item in results}), 1)
+ 
+-    def test_waiting_start_context_reaches_upstream_before_the_welcome(self):
++    def test_welcome_releases_first_departure_only_after_matching_playback(self):
+         session = self.session()
+         session._remember_sent_payload(session._build_session_create())
+ 
+-        begun = session.tour.begin(session._send_tour_welcome)
++        begun = session.begin_tour()
+ 
+         self.assertEqual(begun['phase'], 'waiting_start')
+         update, welcome = [call.args[0] for call in session.ws.send_json.call_args_list]
+         self.assertEqual(update['type'], 'session.update')
+-        self.assertIn('等待游客同意出发', update['session']['instructions'])
+-        self.assertIn('先调用 start_current', update['session']['instructions'])
++        self.assertIn('欢迎语实际播完后，程序会自动前往太阳模型展区', update['session']['instructions'])
+         self.assertEqual(welcome['type'], 'speech_text_buffer.commit')
++        self.assertIn('请跟我来。', welcome['text'])
++        prompt_id = session.tour_start_prompt.id
++        proof = {'response_id': 'welcome', 'audio_done': True, 'playback_drained': True,
++                 'playback_complete': True, 'scheduled_seconds': 1}
++        self.assertFalse(session.complete_tour_start(session.tour.id, prompt_id, proof)['ok'])
++        arrival_tests.TourArrivalTests().finish(session, 'welcome')
++        self.assertFalse(session.complete_tour_start(session.tour.id, prompt_id,
++                         {**proof, 'response_id': 'unrelated'})['ok'])
++        self.assertEqual(session.tour.navigation.requests, [])
++        self.assertTrue(session.complete_tour_start(session.tour.id, prompt_id, proof)['ok'])
++        self.assertTrue(session.complete_tour_start(session.tour.id, prompt_id, proof)['already_requested'])
++        self.assertEqual(len(session.tour.navigation.requests), 1)
++
++    def test_interrupted_welcome_stays_at_the_entrance(self):
++        session = self.session()
++        session.begin_tour()
++        session._observe_tour_response({'type': 'conversation.item.input_audio_transcription.started'})
++        arrival_tests.TourArrivalTests().finish(session, 'welcome')
++        prompt = session.tour_start_prompt
++        self.assertEqual(prompt.reason, 'visitor_speech')
++        proof = {'response_id': 'welcome', 'audio_done': True, 'playback_drained': True,
++                 'playback_complete': True, 'scheduled_seconds': 1}
++        self.assertFalse(session.complete_tour_start(session.tour.id, prompt.id, proof)['ok'])
+         self.assertEqual(session.tour.navigation.requests, [])
+ 
+     def test_receipt_without_movement_feedback_does_not_claim_movement_or_arrival(self):
+diff --git a/test_upstream_transport.py b/test_upstream_transport.py
+index 247e7d2..44267e9 100644
+--- a/test_upstream_transport.py
++++ b/test_upstream_transport.py
+@@ -89,6 +89,8 @@ class UpstreamTransportTests(unittest.TestCase):
+             await ws.send(['中文', '分片' * 30000, '结束'])
+         def headers(connection, request, response):
+             response.headers['X-Tt-Logid'] = 'test-logid'
++            response.headers['Server-Timing'] = 'edge;dur=1'
++            response.headers['Server-Timing'] = 'upstream;dur=2'
+             return response
+         with LocalWSS(self.server_tls, handler, process_response=headers) as peer:
+             client = self.client(peer)
+@@ -173,6 +175,7 @@ class UpstreamTransportTests(unittest.TestCase):
+             response = connection.respond(403, 'denied secret-test-key')
+             response.headers['X-Tt-Logid'] = 'rejection-logid'
+             response.headers['Set-Cookie'] = 'private'
++            response.headers['Set-Cookie'] = 'another-private-cookie'
+             return response
+         with LocalWSS(self.server_tls, handler, process_request=reject) as peer:
+             client = self.client(peer, headers={'X-Api-Key': 'secret-test-key'})
+diff --git a/tools/browser_ros_acceptance.cjs b/tools/browser_ros_acceptance.cjs
+index 14f5d6c..f57fc62 100644
+--- a/tools/browser_ros_acceptance.cjs
++++ b/tools/browser_ros_acceptance.cjs
+@@ -25,7 +25,6 @@ async function main() {
+     await page.goto(url.href);
+     await page.locator('#apiKey').evaluate(input => { input.value = 'offline-fixture'; });
+     await page.locator('#enableWebSearch').evaluate(input => { input.checked = false; });
+-    await page.locator('#tourArrivalMode').evaluate((el, mode) => { el.value = mode; }, base.searchParams.get('mode') || 'wait');
+     await page.locator('#tourAutoNextStation').evaluate(el => { el.checked = true; });
+     const sessionResponse = page.waitForResponse(response => response.url().endsWith('/api/session'), {timeout: 12000});
+     await page.locator('#heroConnectBtn').click();
 diff --git a/tools/headless_tour.cjs b/tools/headless_tour.cjs
-index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37e63b4de6 100644
+index 6dd7202..081fd7c 100644
 --- a/tools/headless_tour.cjs
 +++ b/tools/headless_tour.cjs
 @@ -14,7 +14,11 @@ class RemotePcmPlayer {
@@ -737,7 +2104,36 @@ index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37
    playbackSnapshot() {
      const report = this.read();
      return report ? {
-@@ -180,7 +184,7 @@ class HeadlessTour {
+@@ -47,8 +51,9 @@ class HeadlessTour {
+       createPlayer: responseId => new RemotePcmPlayer(() => this.reports.get(responseId)),
+     });
+     this.arrival = new TourArrival({getSessionId, getTourState, getOrchestration,
+-      getResumeOrchestration: () => resumeOrchestration, post, onError, onVisit: ({guide}) => {
++      getResumeOrchestration: () => resumeOrchestration, post, onError, onVisit: ({guide, info}) => {
+       this.guide = guide;
++      this.fixedNarration = info.fixed_narration === true;
+       this.qa = new GuideQa();
+       this.internal = false;
+     }});
+@@ -132,7 +137,7 @@ class HeadlessTour {
+ 
+   tick() {
+     this.playback.tick();
+-    if (!this.guide) return;
++    if (!this.guide || this.fixedNarration) return;
+     const current = this.duplex.getState().current;
+     if (this.arrival.greetingPlayback(current)) this.inject(this.guide, 'start');
+     this.arrival.observe('observePlayback', current);
+@@ -163,7 +168,7 @@ class HeadlessTour {
+     this.qa.observeEvent(event);
+     this.arrival.observe('observeResponse', event);
+     this.duplex.handle(event);
+-    if (event.type === 'response.output_audio.started' && this.guide) {
++    if (event.type === 'response.output_audio.started' && this.guide && !this.fixedNarration) {
+       const previousPhase = this.guide.phase;
+       this.arrival.observe('audioStarted', event);
+       if (previousPhase !== 'presenting' && this.guide.phase === 'presenting') {
+@@ -180,7 +185,7 @@ class HeadlessTour {
        case 'local.robot_playback': {
          this.reports.set(message.response_id, message);
          if (message.event === 'failed' && this.duplex.getState().current?.responseId === message.response_id) {
@@ -746,7 +2142,32 @@ index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37
          }
          break;
        }
-@@ -295,6 +299,9 @@ if (require.main === module) {
+@@ -189,6 +194,7 @@ class HeadlessTour {
+       case 'local.tour_departure_prompt': this.playback.next.apply(message); break;
+       case 'local.tour_arrival_pending': this.playback.arrival.apply(message); break;
+       case 'local.tour_arrival': this.acceptArrival(message); break;
++      case 'local.fixed_narration': this.arrival.observeFixedNarration(message); break;
+       case 'local.tour_greeting_decision':
+         if (this.arrival.greetingDecision(message)) this.inject(this.guide, 'start');
+         break;
+@@ -202,6 +208,7 @@ class HeadlessTour {
+         if (ids) {
+           this.duplex.retireResponses(ids);
+           this.guide = null;
++          this.fixedNarration = false;
+           this.playback.arrival.retire();
+           this.playback.next.reset(); this.playback.skip.reset(); this.playback.end.reset(); this.playback.travel.reset();
+         }
+@@ -216,7 +223,7 @@ class HeadlessTour {
+         break;
+       }
+       case 'local.tool_result':
+-        if (!this.guide) break;
++        if (!this.guide || this.fixedNarration) break;
+         this.qa.begin(message, {phase: this.guide.phase, arrivalId: this.guide.arrivalId,
+           questionId: this.guide.lastQuestionId, checkpoint: this.guide.checkpoint, sessionId: this.sessionId,
+           enabled: this.guide.autoResumeAfterQa && !this.playback.skip.blocksAutomaticResume() &&
+@@ -295,6 +302,9 @@ if (require.main === module) {
        if (event.type === 'local.tour_state') console.log(JSON.stringify({phase: event.state.phase,
          station: event.state.current_station?.name || event.state.target_station?.name,
          feedback: event.state.navigation_feedback?.event}));
@@ -756,8 +2177,191 @@ index 6dd7202d4469409cc627079cc867e7b60f5275bf..9cec7eb417b8cfadd5b6dfe019b60c37
      }}).catch(error => {
        if (!abort.signal.aborted) { console.error(error.message); process.exitCode = 1; }
      });
+diff --git a/tools/prepare_sentence_audio.cjs b/tools/prepare_sentence_audio.cjs
+new file mode 100644
+index 0000000..6005bb5
+--- /dev/null
++++ b/tools/prepare_sentence_audio.cjs
+@@ -0,0 +1,103 @@
++/* Synthesize a manifest of written sentences on the Duplex host. Requires Node 24. */
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const {randomUUID} = require('node:crypto');
++
++const endpoint = 'wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue';
++
++function synthesize(text, profile, key) {
++  return new Promise((resolve, reject) => {
++    const socket = new WebSocket(endpoint, {headers: {
++      'X-Api-Key': key, 'X-Api-Connect-Id': randomUUID().replaceAll('-', ''),
++    }});
++    const chunks = [];
++    let audioDone = false;
++    let responseDone = false;
++    let settled = false;
++    const timer = setTimeout(() => finish(new Error('语音合成超时。')), 120000);
++    function send(type, fields = {}) {
++      socket.send(JSON.stringify({type, event_id: randomUUID(), ...fields}));
++    }
++    function finish(error, pcm) {
++      if (settled) return;
++      settled = true;
++      clearTimeout(timer);
++      if (!error && socket.readyState === WebSocket.OPEN) send('session.close');
++      socket.close();
++      if (error) reject(error);
++      else resolve(pcm);
++    }
++    socket.addEventListener('open', () => send('session.create', {session: {
++      model: profile.model, instructions: '请朗读给定讲稿。', tools: [],
++      audio: {input: {format: {type: 'pcm', sample_rate: 16000}},
++        output: {format: {type: 'pcm_s16le', sample_rate: 24000},
++          voice: profile.voice, speed: profile.speed, loudness: profile.loudness}},
++    }, extension: {extra: {enable_proactive_speak: false}}}));
++    socket.addEventListener('error', () => finish(new Error('语音合成连接失败。')));
++    socket.addEventListener('close', () => finish(new Error('语音合成未正常结束。')));
++    socket.addEventListener('message', ({data}) => {
++      try {
++        const event = JSON.parse(data);
++        if (event.type === 'session.created') send('speech_text_buffer.commit', {text});
++        if (event.type === 'response.output_audio.delta') {
++          chunks.push(Buffer.from(event.audio || event.delta, 'base64'));
++        }
++        if (event.type === 'response.output_audio.done') audioDone = true;
++        if (event.type === 'response.done') {
++          const status = event.response?.status || event.status;
++          if (status && status !== 'completed') throw new Error('语音合成没有完成。');
++          responseDone = true;
++        }
++        if (event.type === 'error') throw new Error('Duplex 拒绝了语音合成请求。');
++        if (audioDone && responseDone) {
++          const pcm = Buffer.concat(chunks);
++          if (!pcm.length || pcm.length % 2) throw new Error('语音合成未返回有效 PCM。');
++          finish(null, pcm);
++        }
++      } catch (error) {
++        finish(error);
++      }
++    });
++  });
++}
++
++async function main() {
++  if (!process.argv[2]) throw new Error('请提供预合成音频目录。');
++  const folder = path.resolve(process.argv[2]);
++  fs.mkdirSync(folder, {recursive: true, mode: 0o700});
++  const manifest = JSON.parse(fs.readFileSync(0, 'utf8'));
++  const key = process.env.DUPLEX_API_KEY || fs.readFileSync(
++    path.join(os.homedir(), '.config/g1-duplex/.env'), 'utf8').match(/^DUPLEX_API_KEY=(\S+)$/m)?.[1];
++  if (!key) throw new Error('请先配置 Duplex API Key。');
++  const jobs = Object.entries(manifest.clips);
++  let prepared = 0;
++  let reused = 0;
++  for (const [name, text] of jobs) {
++    if (!/^[0-9a-f]{64}\.pcm$/.test(name) || typeof text !== 'string' || !text.trim()) {
++      throw new Error('预合成清单无效。');
++    }
++    const target = path.join(folder, name);
++    const file = fs.statSync(target, {throwIfNoEntry: false});
++    if (file?.isFile() && file.size && !(file.size % 2)) {
++      reused++;
++      continue;
++    }
++    const pcm = await synthesize(text, manifest.profile, key);
++    const partial = target + '.' + randomUUID() + '.tmp';
++    try {
++      fs.writeFileSync(partial, pcm, {flag: 'wx', mode: 0o600});
++      fs.renameSync(partial, target);
++    } finally {
++      fs.rmSync(partial, {force: true});
++    }
++    prepared++;
++    console.log(JSON.stringify({prepared, reused, total: jobs.length}));
++  }
++  console.log(JSON.stringify({complete: true, prepared, reused, total: jobs.length}));
++}
++
++main().catch(error => {
++  console.error(error.message);
++  process.exitCode = 1;
++});
+diff --git a/tools/test_g1_browser_ros.py b/tools/test_g1_browser_ros.py
+index ea3e0e3..fceaad0 100644
+--- a/tools/test_g1_browser_ros.py
++++ b/tools/test_g1_browser_ros.py
+@@ -24,11 +24,11 @@ def browser_runner():
+     return str(windows_node), script
+ 
+ 
+-@pytest.mark.parametrize(('orchestration', 'mode'), [('shadow', 'wait'), ('server', 'auto')])
+-def test_browser_playback_releases_real_ros_two_station_route(tmp_path, monkeypatch, orchestration, mode):
++@pytest.mark.parametrize('orchestration', ['shadow', 'server'])
++def test_browser_playback_releases_real_ros_two_station_route(tmp_path, monkeypatch, orchestration):
+     command = browser_runner()
+     with running_lab(tmp_path, monkeypatch, software_audio=False) as (base, robot):
+-        proc = subprocess.Popen([*command, f'{base}/?arrival={orchestration}&resume={orchestration}&mode={mode}'], cwd=ROOT,
++        proc = subprocess.Popen([*command, f'{base}/?arrival={orchestration}&resume={orchestration}'], cwd=ROOT,
+                                 env=os.environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 text=True, encoding='utf-8')
+         try:
+@@ -50,11 +50,7 @@ def test_browser_playback_releases_real_ros_two_station_route(tmp_path, monkeypa
+             frames = [clip[i:i + 640] for i in range(0, len(clip) - 639, 640)]
+             marker = next(frame for frame in reversed(frames) if any(frame) and frames.count(frame) == 1)
+             session.ws.input_marker = base64.b64encode(marker).decode()
+-            reply(session.ws, 'welcome')
+-            time.sleep(.6)
+-            tool(session.ws, 'start_current', 'consent')
+-            wait_for(lambda: session.tour_start_prompt)
+-            reply(session.ws, 'departure', .8, question_id='consent')
++            reply(session.ws, 'welcome', .8)
+             time.sleep(.15)
+             assert not robot.manager.queue.active
+             wait_for(lambda: robot.manager.queue.active)
+@@ -72,10 +68,9 @@ def test_browser_playback_releases_real_ros_two_station_route(tmp_path, monkeypa
+                 reply(session.ws, f'greeting-{index}', .65)
+                 wait_for(lambda: session.tour_arrival_wait.responses.get(f'greeting-{index}', {}).get('done'))
+                 assert session.guide_arrival['greeting_gate'].decision is None
+-                assert session.ws.marker_frames == (index if mode == 'auto' else 0)
+-                wait_for(lambda: session.guide_arrival['greeting_gate'].decision == mode)
+-                if mode == 'auto':
+-                    wait_for(lambda: session.ws.marker_frames == index + 1)
++                assert session.ws.marker_frames == index
++                wait_for(lambda: session.guide_arrival['greeting_gate'].decision == 'auto')
++                wait_for(lambda: session.ws.marker_frames == index + 1)
+                 turn = f'begin-station-{index}'
+                 tool(session.ws, 'start_current', turn)
+                 wait_for(lambda: session.guide_arrival.get('started'))
+@@ -87,8 +82,6 @@ def test_browser_playback_releases_real_ros_two_station_route(tmp_path, monkeypa
+                     tool(session.ws, 'resume_current', 'resume-first')
+                     wait_for(lambda: session.tour_progress.pending == session.guide_arrival['id'])
+                     reply(session.ws, 'resumed-first', .42, question_id='resume-first')
+-                    wait_for(lambda: session.tour_departure_prompt)
+-                    reply(session.ws, 'first-to-second')
+                 else:
+                     reply(session.ws, f'narration-{index}', .42, question_id=turn)
+             wait_for(lambda: session.tour.state.snapshot().phase == 'route_finished')
+@@ -98,15 +91,15 @@ def test_browser_playback_releases_real_ros_two_station_route(tmp_path, monkeypa
+             assert proc.returncode == 0 and '"simulatorControlsHidden":true' in out, (out, err)
+             assert (len(robot.missions), len(robot.passed), len(robot.reached)) == (1, 1, 1)
+             assert session.ws.sent_frames > 100
+-            assert session.ws.marker_frames == (2 if mode == 'auto' else 0)
++            assert session.ws.marker_frames == 2
+             announcements = [item for name, item in decisions if name == 'tour_arrival_decision' and item['applied'] == 'announce']
+-            greetings = [item for name, item in decisions if name == 'tour_greeting_decision' and item['proposed'] == mode]
++            greetings = [item for name, item in decisions if name == 'tour_greeting_decision' and item['proposed'] == 'auto']
+             assert len(announcements) == len(greetings) == 2
+             assert all(item['proposed'] == 'announce' for item in announcements)
+             plans = [item for name, item in decisions if name == 'guide_resume_plan']
+             assert len(plans) == 1 and plans[0]['mode'] == orchestration
+             if orchestration == 'shadow':
+-                assert all(item['observed'] == 'wait' for item in greetings)
++                assert all(item['observed'] == 'auto' for item in greetings)
+                 assert plans[0]['matches_client'] is True
+             else:
+                 assert any(item['reason'] == 'playback_pending' for name, item in decisions if name == 'tour_arrival_decision')
 diff --git a/tools/test_g1_headless_ros.py b/tools/test_g1_headless_ros.py
-index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19bee9be2a 100644
+index 76df16b..008af1b 100644
 --- a/tools/test_g1_headless_ros.py
 +++ b/tools/test_g1_headless_ros.py
 @@ -3,6 +3,7 @@
@@ -773,23 +2377,23 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
  import threading
  import time
 +from unittest.mock import Mock
-
+ 
  import pytest
 +import yaml
-
+ 
 -from g1_ros_lab import ROOT, create_robot, create_server
 +from g1_ros_lab import LAB_ROUTE, ROOT, create_robot, create_server
  from test_g1_ros_integration import exchange, wait_for
 +from robot_audio import RobotAudioHub
  import server
-
-
+ 
+ 
 @@ -27,6 +31,7 @@ class ReplayUpstream:
          self.sent_frames = 0
          self.input_marker = None
          self.marker_frames = 0
 +        self.spoken_texts = []
-
+ 
      def connect(self):
          pass
 @@ -46,6 +51,8 @@ class ReplayUpstream:
@@ -802,11 +2406,11 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
              self.sent_frames += 1
              if message['audio'] == self.input_marker:
 @@ -56,11 +63,11 @@ class ReplayUpstream:
-
-
+ 
+ 
  @contextmanager
 -def running_lab(tmp_path, monkeypatch, *, software_audio):
-+def running_lab(tmp_path, monkeypatch, *, software_audio, g1_tail_ms=None, route_file=LAB_ROUTE):
++def running_lab(tmp_path, monkeypatch, *, software_audio, g1_tail_ms=None, route_file=LAB_ROUTE, sentence_cache=None):
      monkeypatch.setattr(server, 'AsyncWebSocketClient', ReplayUpstream)
      monkeypatch.setattr(server, 'STATE', server.DemoState())
 -    robot, bridge, patch = create_robot(ROOT.parent / 'unitree_g1_duplex_integration', tmp_path,
@@ -815,17 +2419,18 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
 +    robot, bridge, patch = create_robot(source, tmp_path, dwell=.4, moving=True, route_file=route_file)
      from g1_nav3d.duplex_media import SoftwareMediaClient
      from g1_nav3d.speech_frontend import SpeexFrontend
-
-@@ -71,6 +78,8 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+ 
+@@ -71,6 +78,9 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
              robot.spin(.075)
-
+ 
      with create_server(robot, 0, software_audio=software_audio) as http:
++        http.sentence_audio_cache = sentence_cache
 +        if g1_tail_ms is not None:
 +            http.robot_audio = RobotAudioHub(g1_live=True)
          threading.Thread(target=http.serve_forever, daemon=True).start()
          ros_thread = threading.Thread(target=spin, daemon=True)
          ros_thread.start()
-@@ -84,14 +93,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+@@ -84,14 +94,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
              with ExitStack() as stack:
                  if software_audio:
                      options = {'frontend': frontend}
@@ -846,10 +2451,72 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
                  yield base, robot
          finally:
              for session in list(server.STATE.sessions.values()):
-@@ -170,9 +182,10 @@ def guide_station(session, index, base, *, interrupt=False):
+@@ -137,6 +150,61 @@ def tool(ws, name, turn):
+            items=[dict(name=name, call_id=turn, arguments='{}')])
+ 
+ 
++def test_cached_narration_resumes_first_unfinished_sentence_then_advances(tmp_path, monkeypatch):
++    from sentence_audio import cache_name, profile
++
++    node = node_command()
++    route_file = tmp_path / 'cached-station.yaml'
++    source = yaml.safe_load(LAB_ROUTE.read_text(encoding='utf-8'))
++    station = source['waypoints'][0]
++    utterances = ('这是第一句。', '这句会被游客打断。', '这是最后一句。')
++    station['narration'] = ''.join(utterances)
++    second = source['waypoints'][1]
++    second['narration'] = '这是第二站。'
++    route_file.write_text(yaml.safe_dump(source, allow_unicode=True), encoding='utf-8')
++    cache = tmp_path / 'sentence-cache'
++    cache.mkdir()
++    for text, seconds in zip(utterances, (.24, 1.5, .24)):
++        (cache / cache_name(text, profile({}))).write_bytes(b'\x12\0' * round(24000 * seconds))
++    (cache / cache_name(second['narration'], profile({}))).write_bytes(b'\x12\0' * round(24000 * .24))
++    with running_lab(tmp_path, monkeypatch, software_audio=True, g1_tail_ms=240,
++                     route_file=route_file, sentence_cache=cache) as (base, robot):
++        proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'],
++                                cwd=ROOT, env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
++                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
++        try:
++            session = wait_for(lambda: next(iter(server.STATE.sessions.values()), None))
++            wait_for(lambda: session.tour_start_prompt)
++            reply(session.ws, 'welcome')
++            item = wait_for(lambda: (session.guide_arrival or {}).get('cached_narration'))
++            wait_for(lambda: item['index'] == 1)
++            first_attempt = item['response_id']
++            time.sleep(.25)
++            tool(session.ws, 'answer_guide_question', 'visitor-question')
++            wait_for(lambda: item['status'] == 'paused')
++            assert item['index'] == 1 and item['response_id'] == first_attempt
++            wait_for(lambda: session.guide_arrival['answer_gate'].answer)
++            reply(session.ws, 'visitor-answer', .4, question_id='visitor-question')
++            wait_for(lambda: item['status'] == 'playing' and item['response_id'] != first_attempt)
++            assert item['index'] == 1 and 'visitor-answer' in session.robot_audio.completed
++            wait_for(lambda: session.tour.state.snapshot().phase == 'route_finished')
++            assert item['index'] == 2 and item['status'] == 'completed'
++            assert item['response_id'] in session.robot_audio.completed
++            assert first_attempt not in session.robot_audio.completed
++            assert session.robot_audio.internal_id is None
++            assert not any(text.startswith('已经到达') for text in session.ws.spoken_texts)
++            assert session.tour_departure_prompt is None
++            assert len(session.tour_visit_history) == 1
++            assert session.tour.state.snapshot().completed_station_ids == ('wp-0', 'wp-1')
++            second_response = session.guide_arrival['cached_narration']['response_id']
++            assert second_response in session.robot_audio.completed
++            assert len(robot.missions) == 1
++        finally:
++            if proc.poll() is None:
++                proc.terminate()
++                proc.communicate(timeout=8)
++
++
+ def guide_station(session, index, base, *, interrupt=False):
+     info = wait_for(lambda: session.guide_arrival if session.guide_arrival and
+                     session.guide_arrival['material']['id'] == f'wp-{index}' else None)
+@@ -170,9 +238,10 @@ def guide_station(session, index, base, *, interrupt=False):
      reply(ws, f'resumed-{index}', question_id=f'resume-{index}')
-
-
+ 
+ 
 -def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monkeypatch):
 +@pytest.mark.parametrize('g1_tail_ms', [None, 240], ids=['software-clock', 'guarded-g1-clock'])
 +def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monkeypatch, g1_tail_ms):
@@ -859,30 +2526,42 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
          proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'], cwd=ROOT,
                                  env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
-@@ -198,6 +211,12 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
-             reply(session.ws, 'departure', .85, question_id='consent')
+@@ -191,23 +260,27 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+                 inject(clip_id, pcm)
+ 
+             monkeypatch.setattr(session.robot_audio, 'inject', record_injection)
+-            reply(session.ws, 'welcome')
+-            time.sleep(.4)
+-            tool(session.ws, 'start_current', 'consent')
+-            wait_for(lambda: session.tour_start_prompt)
+-            reply(session.ws, 'departure', .85, question_id='consent')
++            reply(session.ws, 'welcome', .85)
              time.sleep(.15)
              assert not robot.manager.queue.active
 +            if g1_tail_ms is not None:
 +                prompt = session.tour_start_prompt
 +                result = exchange(base, '/api/tour/start_complete', dict(session_id=session.id,
-+                    tour_id=session.tour.id, prompt_id=prompt.id, proof=dict(response_id='departure',
++                    tour_id=session.tour.id, prompt_id=prompt.id, proof=dict(response_id='welcome',
 +                    audio_done=True, playback_drained=True, playback_complete=True, scheduled_seconds=.85)))
 +                assert not result['ok'] and '机身播完回执' in result['error']
              wait_for(lambda: robot.manager.queue.active)
              guide_station(session, 0, base, interrupt=True)
-             wait_for(lambda: session.tour_departure_prompt)
-@@ -208,6 +227,9 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+-            wait_for(lambda: session.tour_departure_prompt)
+-            reply(session.ws, 'first-to-second')
+             guide_station(session, 1, base)
+             wait_for(lambda: session.tour.state.snapshot().phase == 'route_finished')
+             wait_for(lambda: robot.manager.queue.state == 'completed')
              assert (len(robot.missions), len(robot.passed), len(robot.reached)) == (1, 1, 1)
              assert session.ws.sent_frames > 100
              assert len(starts) == len(set(starts)) == 2
 +            if g1_tail_ms is not None:
-+                assert {'departure', 'first-to-second', 'resumed-0', 'narration-1'} <= session.robot_audio.completed.keys()
++                assert {'welcome', 'resumed-0', 'narration-1'} <= session.robot_audio.completed.keys()
 +                assert 'interrupted-0' not in session.robot_audio.completed
++            assert session.tour_departure_prompt is None
              assert [s['id'] for s in session.tour.materials.values()] == ['wp-0', 'wp-1']
              tool(session.ws, 'request_end_tour', 'end')
              wait_for(lambda: session.tour.state.snapshot().phase == 'ended')
-@@ -228,3 +250,75 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+@@ -228,3 +301,70 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
              if proc.poll() is None:
                  proc.terminate()
                  proc.wait(timeout=8)
@@ -911,15 +2590,9 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
 +
 +            reply(session.ws, 'welcome')
 +            wait_for(lambda: 'welcome' in session.robot_audio.completed)
-+            tool(session.ws, 'start_current', 'consent')
-+            wait_for(lambda: session.tour_start_prompt)
-+            reply(session.ws, 'first-departure', question_id='consent')
++            wait_for(lambda: session.tour_start_prompt.result and session.tour_start_prompt.result['ok'])
 +            for index in range(len(names) - 1):
 +                guide_station(session, index, base)
-+                prompt = wait_for(lambda: session.tour_departure_prompt if session.tour_departure_prompt
-+                                  and session.tour_departure_prompt.arrival_id == session.guide_arrival['id'] else None)
-+                reply(session.ws, f'depart-{index}')
-+                wait_for(lambda: prompt.result and prompt.result['ok'])
 +
 +            last = len(names) - 1
 +            guide_station(session, last, base, interrupt=True)
@@ -943,6 +2616,7 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
 +            assert goal_distance <= robot.controller.c['goal_tolerance']
 +            assert not session.guide_arrival and not session.tour_arrival_wait.job and not session.tour_route_wait.job
 +            assert len(session.ws.spoken_texts) == speech_count
++            assert session.tour_departure_prompt is None
 +            assert len(robot.missions) == 1 and len(robot.missions[0].poses) == len(waypoints)
 +            assert not robot.audio
 +            session.ws.put('session.closed')
@@ -958,8 +2632,53 @@ index 76df16b00e7fe33b98d12ac12bb45960be20c7db..5b0118e4961baef27680d3ed353a6f19
 +            if proc.poll() is None:
 +                proc.terminate()
 +                proc.wait(timeout=8)
+diff --git a/tools/test_g1_ros_integration.py b/tools/test_g1_ros_integration.py
+index ab1b78f..f03482d 100644
+--- a/tools/test_g1_ros_integration.py
++++ b/tools/test_g1_ros_integration.py
+@@ -145,14 +145,11 @@ def depart(base, session, robot):
+     info = step(base, session, '/api/tour/begin')
+     assert info['ok'] and '导航展区' in info['state']['greeting'] and '语音展区' in info['state']['greeting']
+     HELPERS.finish(session, 'welcome')
+-    HELPERS.call(session, 'start_current', 'start', {})
+-    assert session.tour_start_prompt
+-    HELPERS.finish(session, 'start-message')
+     prompt_id = session.tour_start_prompt.id
+     incomplete = step(base, session, '/api/tour/start_complete', prompt_id=prompt_id,
+-                      proof=playback('start-message', playback_drained=False))
++                      proof=playback('welcome', playback_drained=False))
+     assert not incomplete['ok'] and not robot.manager.queue.active
+-    fields = dict(prompt_id=prompt_id, proof=playback('start-message'))
++    fields = dict(prompt_id=prompt_id, proof=playback('welcome'))
+     assert step(base, session, '/api/tour/start_complete', **fields)['ok']
+     assert step(base, session, '/api/tour/start_complete', **fields)['already_requested']
+     try:
+@@ -228,9 +225,8 @@ def test_two_real_ros_legs_pause_arrival_barrier_and_final_release(ros_lab):
+         assert 'material' not in step(base, session, '/api/tour/arrival_ready', **old)
+ 
+         first_visit = station(base, session, 0)
+-        assert done(base, session, first_visit, 'intro-0')['state']['phase'] == 'waiting_next'
+-        assert robot.manager.queue.index == 0
+-        leave(base, session, 'leave-first')
++        assert done(base, session, first_visit, 'intro-0')['state']['phase'] == 'travelling'
++        assert session.tour_departure_prompt is None
+         second_visit = station(base, session, 1)
+         assert second_visit['navigation_id'] != first
+         assert robot.manager._mission_token == mission
+@@ -325,10 +321,8 @@ def test_start_rejects_draft_changed_after_welcome(ros_lab):
+             robot.io.destroy_client(client)
+         wait_for(lambda: robot.manager.draft_revision != revision)
+         HELPERS.finish(session, 'welcome')
+-        HELPERS.call(session, 'start_current', 'old-draft-consent', {})
+-        HELPERS.finish(session, 'old-draft-prompt')
+         result = step(base, session, '/api/tour/start_complete', prompt_id=session.tour_start_prompt.id,
+-                      proof=playback('old-draft-prompt'))
++                      proof=playback('welcome'))
+         assert not result['ok']
+         assert not robot.manager.queue.active and not robot.missions
+     session.close()
 diff --git a/tour_controller.py b/tour_controller.py
-index 1cef8d3477e924d509e7909227ec2314d14fa7ef..069831ee7cf7e82b2b18ef975f5e32b486cfb11b 100644
+index 1cef8d3..b4e9c13 100644
 --- a/tour_controller.py
 +++ b/tour_controller.py
 @@ -15,7 +15,8 @@ class TourController:
@@ -972,17 +2691,37 @@ index 1cef8d3477e924d509e7909227ec2314d14fa7ef..069831ee7cf7e82b2b18ef975f5e32b4
          self.navigation = navigation if navigation is not None else NavigationSimulator()
          self.lock = threading.RLock()
          self.emit = emit
-@@ -110,7 +111,8 @@ class TourController:
+@@ -110,8 +111,9 @@ class TourController:
              if self.state.snapshot().phase != TourPhase.NOT_STARTED:
                  raise ValueError('本次导览已经准备，请勿重复打招呼；失败时请重新连接。')
              self.state.begin()
 -            names = '、'.join(station.name for station in self.state.snapshot().stations)
+-            greeting = f'大家好，我是今天的导览员。接下来我们会依次参观{names}。准备好后，可以和我说开始导览吧。'
 +            names = '、'.join(station.name for station in self.state.snapshot().stations
 +                             if station.id != self.state.return_station_id)
-             greeting = f'大家好，我是今天的导览员。接下来我们会依次参观{names}。准备好后，可以和我说开始导览吧。'
++            greeting = f'大家好，我是今天的导览员小天。接下来我们会依次参观{names}。请跟我来。'
              try:
                  speak(greeting)
-@@ -156,6 +158,8 @@ class TourController:
+             except Exception:
+@@ -123,7 +125,7 @@ class TourController:
+             return {'greeting': greeting, **self.snapshot()}
+ 
+     def start(self, tour_id):
+-        """Only called for an actual Duplex start_tour tool invocation."""
++        """Dispatch the first trip after the session accepts its playback receipt."""
+         with self.lock:
+             if self.closed:
+                 return {'ok': False, 'error': '本次导览已关闭。'}
+@@ -149,13 +151,15 @@ class TourController:
+             if self.error:
+                 return {'ok': False, **self.snapshot()}
+             return {'ok': True, 'already_started': False, **self.snapshot(),
+-                    'instruction': '游客已同意开始整个导览，已向导航后端请求前往第一站。'
+-                                   '请简短告诉游客我们前往目标展区，请跟我来。请求接纳不代表实际移动或到站；'
++                    'instruction': '出发语音已播完，已向导航后端请求前往第一站。'
++                                   '请求接纳不代表实际移动或到站；'
+                                    '仅根据 navigation_feedback 描述导航状态。尚未到站，不要开始介绍展品，等待到站通知。'}
+ 
      def complete_station(self, station_id, navigation_id):
          with self.lock:
              state = self.state.snapshot()
@@ -994,7 +2733,7 @@ index 1cef8d3477e924d509e7909227ec2314d14fa7ef..069831ee7cf7e82b2b18ef975f5e32b4
 @@ -167,6 +171,21 @@ class TourController:
                  self._publish()
              return self.snapshot()
-
+ 
 +    def complete_return(self, station_id, navigation_id):
 +        with self.lock:
 +            state = self.state.snapshot()
@@ -1013,8 +2752,27 @@ index 1cef8d3477e924d509e7909227ec2314d14fa7ef..069831ee7cf7e82b2b18ef975f5e32b4
      def end_station(self, station_id, navigation_id):
          with self.lock:
              if self.closed or self.error:
+diff --git a/tour_progress.py b/tour_progress.py
+index 4ee1bd6..a055db9 100644
+--- a/tour_progress.py
++++ b/tour_progress.py
+@@ -18,6 +18,14 @@ class TourProgress:
+         if arrival_id == self.active:
+             self.pending = arrival_id
+ 
++    def cached_narration(self, arrival_id, response_id):
++        if arrival_id != self.active:
++            raise ValueError('本站访问已失效。')
++        self.latest = response_id
++        self.pending = None
++        self.responses[response_id] = dict(arrival_id=arrival_id, text_done=True, audio_done=True,
++                                           had_audio=True, done=True, failed=False)
++
+     def observe(self, event):
+         kind = event.get('type', '')
+         response_id = event.get('response_id') or (event.get('response') or {}).get('id')
 diff --git a/tour_state.py b/tour_state.py
-index 53853941020d9c2f1a88a3d05a77a18214027777..16f80496ff476cbb0526a8caf2e990beefb425c5 100644
+index 5385394..16f8049 100644
 --- a/tour_state.py
 +++ b/tour_state.py
 @@ -77,6 +77,10 @@ class TourState:
@@ -1038,7 +2796,7 @@ index 53853941020d9c2f1a88a3d05a77a18214027777..16f80496ff476cbb0526a8caf2e990be
          self._phase = (TourPhase.ROUTE_FINISHED if self._index == len(self._stations) - 1
                         else TourPhase.WAITING_NEXT)
          return self._result(True)
-
+ 
 +    def return_follows(self):
 +        return self.return_station_id is not None and self._index == len(self._stations) - 2
 +
@@ -1053,7 +2811,7 @@ index 53853941020d9c2f1a88a3d05a77a18214027777..16f80496ff476cbb0526a8caf2e990be
          """Caller has established that it is time to leave a completed station."""
          if self._phase != TourPhase.WAITING_NEXT:
 @@ -160,7 +176,7 @@ class TourState:
-
+ 
      def skip_station(self, station_id, navigation_id):
          """Caller has obtained explicit confirmation to leave an unfinished visit."""
 -        if self._phase != TourPhase.AT_STATION or self._index == len(self._stations) - 1:
@@ -1061,3 +2819,25 @@ index 53853941020d9c2f1a88a3d05a77a18214027777..16f80496ff476cbb0526a8caf2e990be
              return self._result(False, reason='cannot_skip')
          if station_id != self._stations[self._index].id or navigation_id != self._navigation_id:
              return self._result(False, reason='unmatched_visit')
+diff --git a/upstream_transport.py b/upstream_transport.py
+index e4dd086..551b5c5 100644
+--- a/upstream_transport.py
++++ b/upstream_transport.py
+@@ -74,7 +74,7 @@ class AsyncWebSocketClient:
+         if isinstance(exc, InvalidStatus):
+             response = exc.response
+             self.response_status = f'HTTP {response.status_code}'
+-            self.response_headers = dict(response.headers)
++            self.response_headers = dict(response.headers.raw_items())
+             self.response_body = self._safe_text(bytes(response.body).decode('utf-8', errors='replace'))
+             return WebSocketError(f'upstream handshake failed: {self.response_status}',
+                 status_line=self.response_status, headers=self.response_headers,
+@@ -150,7 +150,7 @@ class AsyncWebSocketClient:
+             user_agent_header=None, proxy=None, ping_interval=None, close_timeout=1,
+             open_timeout=self.timeout, max_size=4*1024*1024)
+         self.response_status = 'HTTP 101'
+-        self.response_headers = dict(self._connection.response.headers)
++        self.response_headers = dict(self._connection.response.headers.raw_items())
+         transport = self._connection.transport
+         self.connection_info = {'transport': 'asyncio-websockets',
+             'peer_ip': transport.get_extra_info('peername')[0],

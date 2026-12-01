@@ -89,3 +89,46 @@ def test_microphone_batches_queued_frames_after_capability_negotiation():
     legacy = exchange(None)
     assert all('captures' not in message and 'capture' in message for message in legacy)
     assert [message['capture']['sequence'] for message in legacy] == list(range(4))
+
+
+def test_rc003_packets_share_the_playback_connection_in_order():
+    from g1_nav3d.rc003_capture import AtvvDecoder
+
+    captured = deque()
+    events = dict(P='press', A='audio', R='release')
+
+    def forward(packet):
+        kind = events[chr(packet[0])]
+        captured.append((kind, packet[1:] if kind == 'audio' else None))
+
+    def read(limit):
+        return [captured.popleft() for _ in range(min(limit, len(captured)))]
+
+    rearmed = []
+    decoder = AtvvDecoder(forward, lambda _data: None, lambda _message: None, rearmed.append)
+    decoder.control(bytes.fromhex('0b 01 00 02 03 00 78 00 00'))
+    client = SoftwareMediaClient('', '', read_ptt_events=read)
+    messages = []
+
+    class Peer:
+        def send(self, message):
+            messages.append(json.loads(message))
+            if len(messages) == 4:
+                client.stop.set()
+
+        def recv(self, *, timeout):
+            if len(messages) == 1:
+                decoder.control(bytes.fromhex('04 03 02 01'))
+                decoder.audio(bytes([0x11]) * 120)
+                decoder.audio(bytes([0x22]) * 120)
+                decoder.control(bytes.fromhex('00 02'))
+            return json.dumps(dict(owner='session', commands=[], capture_batch_limit=8))
+
+    client.exchange(Peer())
+    assert all(item['capture_mode'] == 'ptt' and 'capture' not in item for item in messages)
+    assert 'ptt' not in messages[0] and 'ptt' not in messages[2]
+    assert [event['kind'] for event in messages[1]['ptt']] == ['press', 'audio', 'audio', 'release']
+    chunk, tail = [base64.b64decode(event['audio']) for event in messages[1]['ptt'] if event['kind'] == 'audio']
+    assert len(chunk) == len(tail) == FRAME_BYTES
+    assert tail[318:320] != b'\0\0' and tail[320:] == bytes(320)
+    assert rearmed == [1]
