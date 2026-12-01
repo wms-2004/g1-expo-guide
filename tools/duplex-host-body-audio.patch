@@ -18,7 +18,7 @@ index 8165204..eb9f27a 100644
  报告中分别记录自动测试、页面与模型状态、真实语音交互。缺少服务凭据或麦克风时，真实交互写为待测。需要排查迟迟无回复时，观察转写是否结束、回复是否生成和工具是否执行，并记录各自的事件时间。分享记录时用运行状态和脱敏片段。
  
 diff --git a/README.md b/README.md
-index dbcdb8e..89e4092 100644
+index dbcdb8e..588bd23 100644
 --- a/README.md
 +++ b/README.md
 @@ -35,9 +35,9 @@ python3 -m venv .local/venv
@@ -72,11 +72,232 @@ index dbcdb8e..89e4092 100644
 +export DUPLEX_TOUR_AUDIO_CACHE=/path/to/sentence-audio
 +```
 +
-+启动 `server.py --g1-body-audio`，并让机身客户端使用 `arrival=server&resume=server`。到站且当前交互结束后，直接播放本站原稿。每一整句由已标定的机身播放回执确认，答疑后从第一句未播完的句首继续。修改讲稿或音色后重新运行预合成，已有音频会复用。
++启动 `server.py --g1-body-audio`，并让机身客户端使用 `arrival=server&resume=server`。到站且当前交互结束后，直接播放本站预合成原稿。讲解被打断时，以完整播放回执分出已讲完的句子与本站剩余原稿。已登记的答疑播完后，Duplex 根据断点自然讲完本站。续讲中再次被打断时，优先使用本轮自然讲解对齐到的实际播放位置，位置无法确认时沿用较早的已确认断点。本站讲完并收到机身播放完成回执后才放行下一站。修改讲稿或音色后重新运行预合成，已有音频会复用。
 +
  ## 普通通话与调试
  
  普通通话页可以选择音色、语速和音量，也可以编辑系统提示。已知服务侧的 `Dialog ID` 时，可填写它以继承对话上下文。麦克风以 20 ms 一帧上传 16 kHz 单声道 PCM，默认播放 24 kHz PCM。模型迟迟未完成收句时，可以点击「强制判停」，并在交互事件中查看转写、回复和工具调用。
+@@ -132,4 +145,18 @@ timeout 8 ros2 service call /nav/enable_motion std_srvs/srv/SetBool '{data: true
+ 
+ 字级断点用本地中文 wav2vec2 模型。设置 `DUPLEX_ALIGN_MODEL` 指向模型目录即可加载，默认使用 CPU，可通过 `DUPLEX_ALIGN_DEVICE=cuda` 选择 NVIDIA GPU。打断后会优先复用可信断点，覆盖不足时按需补算附近音频。
+ 
++PC2 的 CUDA 运行环境在宿主机上时，可用 `gpu_alignment.py` 在宿主机加载 FP16 模型，Humble 容器通过私有 Unix 套接字调用。`DUPLEX_CHECKOUT` 指向本仓库，`PC2_CUDA_DEPS` 指向与宿主机 Python 和 CUDA 兼容的依赖目录，`DUPLEX_ALIGN_MODEL` 指向预先下载并校验的模型目录。
++
++```bash
++umask 077
++ALIGN_DIR="$(mktemp -d "${XDG_RUNTIME_DIR:?}/g1-align.XXXXXX")"
++env -u DUPLEX_ALIGN_SOCKET \
++  PYTHONPATH="$PC2_CUDA_DEPS:$DUPLEX_CHECKOUT" \
++  DUPLEX_ALIGN_MODEL="$DUPLEX_ALIGN_MODEL" DUPLEX_ALIGN_DEVICE=cuda:0 \
++  HF_HUB_OFFLINE=1 python3 -S -u -m gpu_alignment \
++  --socket "$ALIGN_DIR/align.sock" --diagnostics "$ALIGN_DIR/alignment.jsonl"
++```
++
++看到 `GPU alignment ready: cuda:0 FP16` 后，将 `$ALIGN_DIR` 只读挂载进容器，用相同 UID 启动 Duplex，在容器里设置 `DUPLEX_ALIGN_SOCKET` 指向挂载后的 `align.sock`，并将 `DUPLEX_ALIGN_MODEL` 指向同一模型的容器路径。`/api/alignment/status` 在初始化后应显示 `state=ready`、`device=cuda:0`。部署回退到 CPU 时，去掉 `DUPLEX_ALIGN_SOCKET`，在容器内用原 CPU 依赖并设置 `DUPLEX_ALIGN_DEVICE=cpu` 后重启 Duplex。
++
+ 模型下载、Python 和 JavaScript 回归、本地启动检查、真人通话验收，以及手机 HTTPS 和 PCM 诊断的步骤都在独立说明中。[面向 AI 的部署与测试说明](AI_DEPLOY_TEST.md)
+diff --git a/gpu_alignment.py b/gpu_alignment.py
+new file mode 100644
+index 0000000..b78641d
+--- /dev/null
++++ b/gpu_alignment.py
+@@ -0,0 +1,133 @@
++"""Run the CTC model in the PC2 host's CUDA runtime over a private Unix socket."""
++import argparse
++import json
++import os
++import signal
++import socket
++import socketserver
++import struct
++from pathlib import Path
++
++
++REQUEST = struct.Struct('!I')
++RESPONSE = struct.Struct('!II')
++SHAPE = struct.Struct('!II')
++MAX_AUDIO_BYTES = 20 * 16000 * 4
++MAX_RESPONSE_BYTES = 64 * 1024 * 1024
++TIMEOUT_SECONDS = 12
++
++
++def read_exact(stream, size):
++    payload = bytearray(size)
++    remaining = memoryview(payload)
++    while remaining:
++        count = stream.recv_into(remaining)
++        if count == 0:
++            raise ConnectionError('GPU alignment socket closed during a message')
++        remaining = remaining[count:]
++    return payload
++
++
++class GPUAlignmentClient:
++    def __init__(self, socket_path):
++        self.socket_path = socket_path
++
++    def _exchange(self, payload):
++        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stream:
++            stream.settimeout(TIMEOUT_SECONDS)
++            stream.connect(self.socket_path)
++            stream.sendall(REQUEST.pack(len(payload)))
++            if payload:
++                stream.sendall(payload)
++            status, size = RESPONSE.unpack(read_exact(stream, RESPONSE.size))
++            if not 0 < size <= MAX_RESPONSE_BYTES:
++                raise ValueError('Invalid GPU alignment response size')
++            data = read_exact(stream, size)
++        if status:
++            raise RuntimeError(f'GPU alignment: {data.decode("utf-8", errors="replace")}')
++        return data
++
++    def health(self):
++        status = json.loads(self._exchange(b''))
++        if not status['device'].startswith('cuda:') or status['precision'] != 'fp16':
++            raise RuntimeError('GPU alignment worker must be running CUDA FP16')
++        return status
++
++    def infer(self, audio):
++        import numpy as np
++
++        payload = np.asarray(audio, dtype='<f4').tobytes()
++        if not 0 < len(payload) <= MAX_AUDIO_BYTES:
++            raise ValueError('Invalid GPU alignment audio size')
++        data = self._exchange(payload)
++        rows, columns = SHAPE.unpack_from(data)
++        if not rows or not columns or len(data) != SHAPE.size + rows * columns * 4:
++            raise ValueError('Invalid GPU alignment probability matrix')
++        return np.frombuffer(data, dtype='<f4', offset=SHAPE.size).reshape(rows, columns)
++
++
++class AlignmentRequest(socketserver.BaseRequestHandler):
++    def handle(self):
++        import numpy as np
++
++        self.request.settimeout(TIMEOUT_SECONDS)
++        try:
++            size, = REQUEST.unpack(read_exact(self.request, REQUEST.size))
++            if size > MAX_AUDIO_BYTES or size % 4:
++                raise ValueError('Invalid GPU alignment audio size')
++            if size == 0:
++                parts = (self.server.health,)
++            else:
++                audio = np.frombuffer(read_exact(self.request, size), dtype='<f4')
++                scores = np.asarray(self.server.engine.infer(audio), dtype='<f4')
++                parts = (SHAPE.pack(*scores.shape), scores.tobytes())
++            status = 0
++        except (ConnectionError, socket.timeout):
++            return
++        except Exception as exc:
++            status = 1
++            parts = (f'{type(exc).__name__}: {str(exc)[:500]}'.encode(),)
++        try:
++            self.request.sendall(RESPONSE.pack(status, sum(map(len, parts))))
++            for part in parts:
++                self.request.sendall(part)
++        except (ConnectionError, socket.timeout):
++            pass
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--socket', type=Path, required=True)
++    parser.add_argument('--diagnostics', type=Path, required=True)
++    args = parser.parse_args()
++    if os.environ.get('DUPLEX_ALIGN_SOCKET'):
++        parser.error('DUPLEX_ALIGN_SOCKET must be unset in the GPU worker')
++    if not os.environ.get('DUPLEX_ALIGN_DEVICE', '').startswith('cuda:'):
++        parser.error('DUPLEX_ALIGN_DEVICE must specify a CUDA device')
++
++    from streaming_alignment import AlignmentEngine, DIAGNOSTICS
++
++    DIAGNOSTICS.path = args.diagnostics
++    engine = AlignmentEngine()
++    engine.load()
++    if any(param.is_floating_point() and str(param.dtype) != 'torch.float16' for param in engine.model.parameters()):
++        raise RuntimeError('Alignment model weights are not FP16')
++
++    def stop(_signum, _frame):
++        raise SystemExit(0)
++
++    os.umask(0o077)
++    signal.signal(signal.SIGTERM, stop)
++    with socketserver.UnixStreamServer(str(args.socket), AlignmentRequest) as server:
++        try:
++            args.socket.chmod(0o600)
++            server.engine = engine
++            server.health = json.dumps({'device': engine.device, 'precision': 'fp16'}).encode()
++            print(f'GPU alignment ready: {engine.device} FP16', flush=True)
++            server.serve_forever()
++        finally:
++            args.socket.unlink()
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/guide_resume_plan.py b/guide_resume_plan.py
+index a6e9ad8..9c6e490 100644
+--- a/guide_resume_plan.py
++++ b/guide_resume_plan.py
+@@ -1,9 +1,21 @@
+ """Choose an observed breakpoint within one interrupted narration lineage."""
+ 
++import re
+ from uuid import uuid4
+ 
+ from tour_arrival_wait import drained_playback
+ 
++QUESTION_WORDS = re.compile(r'什么|哪些|哪个|哪一|哪里|在哪|为什么|为何|怎么|怎样|如何|多少|等于几|几种|何时|几点|多久|多大|多长|有何')
++GUIDE_CONTROL_WORDS = re.compile(
++    r'暂停|停一下|停会|停下|稍等|等一下|等一等|等会|先别|别讲|不讲|停止|'
++    r'继续|接着讲|跳过|下一站|下个站|出发|返程|回去|离开|结束|取消|先走|别走|'
++    r'能问你什么|可以问你什么')
++
++
++def is_informational_question(text):
++    """Recognize clear questions when the model responds without a guide tool."""
++    return isinstance(text, str) and bool(QUESTION_WORDS.search(text)) and not GUIDE_CONTROL_WORDS.search(text)
++
+ 
+ def normalize_anchor(anchor):
+     if anchor is None:
+@@ -16,7 +28,7 @@ def normalize_anchor(anchor):
+     return {'text': text, 'index': index, 'char': text[index]}
+ 
+ 
+-def choose_resume_plan(history, current, narration_ids):
++def choose_resume_plan(history, current, narration_ids, cached_breakpoint=None):
+     if not isinstance(current, str) or not current or not isinstance(history, list) or len(history) > 256:
+         raise ValueError('续讲断点历史无效')
+     by_run = {}
+@@ -30,20 +42,23 @@ def choose_resume_plan(history, current, narration_ids):
+                 (parent is not None and (not isinstance(parent, str) or len(parent) > 100)) or
+                 (response is not None and not isinstance(response, str))):
+             raise ValueError('续讲断点轮次无效')
++        cached = cached_breakpoint if cached_breakpoint and response == cached_breakpoint['response_id'] else None
+         anchor = None
+-        if response in narration_ids:
++        if not cached and response in narration_ids:
+             try:
+                 anchor = normalize_anchor(checkpoint.get('anchor'))
+             except ValueError:
+                 pass
+-        by_run[run] = (parent, anchor)
++        by_run[run] = (parent, anchor, cached, checkpoint.get('anchor_fallback') is True)
+     if current not in by_run:
+         raise ValueError('缺少本轮讲解的断点')
+     run, visited = current, set()
+     while run in by_run and run not in visited:
+-        parent, anchor = by_run[run]
++        parent, anchor, cached, anchor_fallback = by_run[run]
++        if cached:
++            return {'sourceRunId': run, 'fallback': run != current, 'anchor': None, 'cached': cached}
+         if anchor:
+-            return {'sourceRunId': run, 'fallback': run != current, 'anchor': anchor}
++            return {'sourceRunId': run, 'fallback': run != current or anchor_fallback, 'anchor': anchor}
+         visited.add(run)
+         run = parent
+     return {'sourceRunId': None, 'fallback': True, 'anchor': None}
 diff --git a/robot_audio.py b/robot_audio.py
 index 461fb54..446e0f6 100644
 --- a/robot_audio.py
@@ -626,14 +847,23 @@ index 0000000..444ba41
 +if __name__ == '__main__':
 +    main()
 diff --git a/server.py b/server.py
-index a8bb9f1..e0ae1b8 100644
+index a8bb9f1..fa36431 100644
 --- a/server.py
 +++ b/server.py
+@@ -26,7 +26,7 @@ from urllib import request as urllib_request
+ from urllib.parse import parse_qs, urlparse
+ 
+ from guide_route import load_route
+-from guide_resume_plan import GuideAnswerGate, choose_resume_plan, normalize_anchor
++from guide_resume_plan import GuideAnswerGate, choose_resume_plan, is_informational_question, normalize_anchor
+ from guide_map import MapConfigurationError, load_map
+ from tour_controller import TourController
+ from lan_access import LANAccess, access_code
 @@ -35,6 +35,7 @@ from audio_diagnostics import AudioDiagnostics
  from action_context import ActionScope, InteractionWindows, AttributionError
  from upstream_transport import AsyncWebSocketClient, WebSocketError
  from station_tools import StationTools, StationBindingError
-+from sentence_audio import load_route_audio, profile as sentence_audio_profile
++from sentence_audio import load_route_audio, profile as sentence_audio_profile, sentences
  from navigation_tools import NavigationTools
  from navigation_contract import NavigationCommand
  from tour_progress import TourProgress
@@ -686,17 +916,26 @@ index a8bb9f1..e0ae1b8 100644
              if state.phase == 'waiting_start' and not self.tour_start_prompt:
                  return instructions + (f'\n当前是导览入口，机器人保持静止，等待游客同意出发。首站是{state.stations[0].name}。'
                      '听到游客明确说“开始吧”“开始导览”或同意出发时，先调用 start_current，参数为空对象。'
-@@ -947,6 +958,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -946,7 +957,17 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 'answer_guide_question 仅用于到站后、已通过 start_current 成功取得本站讲解材料并开始正式介绍后的具体问题及追问。'
                  '入口、前往途中、到站但尚未开始本站介绍时，知识问题直接自然回答，不调用 answer_guide_question。')
              if self.guide_arrival and self.guide_arrival.get('started'):
-                 instructions += '\n当前已到本站，本站正式介绍已经开始过。' + CURRENT_QUESTION_RULES
+-                instructions += '\n当前已到本站，本站正式介绍已经开始过。' + CURRENT_QUESTION_RULES
++                instructions += '\n当前已到本站，本站正式介绍已经开始过。'
++                if self.config.get('_sentence_audio') and not self.guide_arrival.get('completed'):
++                    instructions += ('游客插话提出与本站相关的具体问题时，先调用 answer_guide_question，按返回的本站资料回答。'
++                                     '简单算术等明确的独立问题直接回答，程序会登记该轮答复，等回答实际播完再续讲。'
++                                     '只说“我有个问题”时先邀请他说出问题并等待。明确要求暂停时保持暂停。'
++                                     '当前已经到站，插话已暂停讲解，无需暂停移动。')
++                else:
++                    instructions += CURRENT_QUESTION_RULES
 +                if self.guide_arrival.get('cached_narration'):
 +                    instructions += ('\n本站正式讲稿由机身本地播放，程序记录到句的进度。'
-+                                     '你负责回答游客与本站有关的问题，按已有规则调用答疑或续讲工具；不要主动复述讲稿。')
++                                     '你负责使用答疑或续讲工具处理本轮交互，程序负责播放讲稿。')
              instructions += ('\n前往下一站的统一入口是 request_next_station，参数{}；由程序判断是否需要先询问跳过。'
                  '出发提示实际播放结束前仍停在本站；工具返回 departure_pending 只表示已准备提示，绝不表示已发送导航。'
                  '提示被游客打断就取消本次出发，先处理游客的话；回答问题结束不能恢复已取消的出发。')
-@@ -1112,7 +1126,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1112,7 +1133,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                               "即使此前你已邀请游客提问，收到具体问题时仍须调用。"
                               "暂停、继续、闲聊不应当调用答疑工具。")
              if self.config.get('enable_tour'):
@@ -707,43 +946,125 @@ index a8bb9f1..e0ae1b8 100644
                      guide_instructions += ('本站尚未完整讲完。游客明确要去下一站时必须调用 request_next_station，'
                          '随后询问是否确定跳过本站剩余讲解，等待下一轮明确确认。首次请求不能直接出发，'
                          '即使游客首次说确定也要先询问。按完整一句的最终意图判断。'
-@@ -1373,7 +1389,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1208,7 +1231,16 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             # Keep stable control/start schemas present from session.create. Dynamic stage
+             # updates alone were missed by real Duplex; dispatch still validates
+             # the actual active trip, even when a schema is visible at a station.
+-            tools.extend(copy.deepcopy(TOUR_SCHEMAS))
++            tour_tools = copy.deepcopy(TOUR_SCHEMAS)
++            if self.config.get('_sentence_audio') and self.guide_arrival and not self.guide_arrival.get('completed'):
++                tour_tools = [tool for tool in tour_tools if tool['name'] != 'pause_navigation']
++                for tool in tour_tools:
++                    if tool['name'] == CURRENT_QUESTION_TOOL['name']:
++                        tool['description'] = (
++                            '登记本站讲解中游客提出的具体展品问题和追问。独立的简单算术等问题由程序登记，直接回答即可。'
++                            '参数为空对象。回答实际播完后由程序按断点续讲。'
++                            '仅表示想提问、普通寒暄或明确要求暂停、前往、结束时，按相应意图处理。')
++            tools.extend(tour_tools)
+         elif self.config.get("enable_guide"):
+             if any(tool.get("name") in (GUIDE_START_TOOL["name"], GUIDE_RESUME_TOOL["name"], GUIDE_QUESTION_TOOL["name"]) for tool in tools if isinstance(tool, dict)):
+                 raise ValueError("guide tool names are reserved")
+@@ -1373,7 +1405,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                          request_context=self.action_contexts.get(call_id))
                  else:
                      result = self.tools.call(name, args)
 -                if self.config.get('enable_tour') and result.get('ok') and name in ('start_introduction', 'resume_introduction'):
 +                if (self.config.get('enable_tour') and result.get('ok') and
-+                        name in ('start_introduction', 'resume_introduction') and not result.get('cached_resume')):
++                        name in ('start_introduction', 'resume_introduction')):
                      with self.state_lock:
                          self.tour_progress.narration(result['arrival_id'])
                          arrival = self.guide_arrival
-@@ -1388,9 +1405,12 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
-                         gate = (arrival or {}).get('answer_gate')
-                         question_id = str((self.action_contexts.get(call_id) or {}).get('question_id') or '')
+@@ -1390,7 +1423,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                          narration_id = self.tour_progress.latest
-+                        cached = (arrival or {}).get('cached_narration')
-+                        interrupted = (cached and cached['status'] in ('pausing', 'paused') or
-+                                       self.tour_arrival_wait.responses.get(narration_id, {}).get('interrupted'))
                          if (gate and arrival['id'] == result.get('arrival_id') and not arrival.get('completed') and
                                  question_id and question_id == self.tour_question_id and narration_id and
 -                                self.tour_arrival_wait.responses.get(narration_id, {}).get('interrupted')):
-+                                interrupted):
++                                self._tour_narration_interrupted(arrival, narration_id)):
                              gate.open(call_id, question_id, narration_id)
                  if self.config.get('enable_tour') and (result.get('ok') or (current_cancel and (result.get('skip_cancelled') or result.get('end_cancelled')))) and (travel_action or name in ('start_tour', 'start_introduction', 'resume_introduction', 'request_skip_station', 'cancel_skip_station', 'answer_guide_question','go_to_next_station','confirm_skip_station','request_end_tour','confirm_end_tour','cancel_end_tour')):
                      self._send_update_payload({'type': 'session.update', 'session': {
-@@ -1514,6 +1534,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1413,6 +1446,12 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 result['instruction'] = f'本次确认未执行，未结束导览，也未恢复移动。请在新一轮意图下用{reask}登记新问句，等实际播完及后续新一轮明确同意。本轮不重试确认；取消则用cancel_pending_action。'
+             if is_navigation:
+                 result = self._navigation_tool_result(result)
++                if (wire_name == 'pause_navigation' and result.get('error_code') == 'already_arrived'
++                        and self.config.get('_sentence_audio') and self.guide_arrival
++                        and not self.guide_arrival.get('completed')):
++                    result['instruction'] = ('已经到站，讲解在游客开口时已暂停。'
++                        '如果本轮提出的是具体问题，回答前先调用 answer_guide_question。'
++                        '如果本轮仅要求等待，保持暂停。')
+             if is_guide and not result.get('ok'):
+                 result.setdefault('error_code', 'operation_not_allowed')
+             self.emit("local.tool_result", {"call_id": call_id, "name": name, 'wire_name': wire_name,
+@@ -1449,6 +1488,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             self.emit("local.outgoing", {"event": payload})
+             self.ws.send_json(payload)
+             self.guide_sent_calls.update(guide_call_ids)
++            if guide_call_ids:
++                self.trace_transport('guide_tool_results_sent', call_ids=guide_call_ids)
+         return bool(result_items)
+ 
+     def _wait_ready(self):
+@@ -1484,6 +1525,29 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                  wire_name=wire_name, **observation)
+             return observation
+ 
++    def _tour_narration_interrupted(self, arrival, narration_id):
++        boundary = arrival.get('cached_breakpoint')
++        return (boundary and narration_id == boundary['response_id'] or
++                self.tour_arrival_wait.responses.get(narration_id, {}).get('interrupted'))
++
++    def _register_informational_answer(self, event, arrival):
++        gate = arrival.get('answer_gate')
++        question_id = str(event.get('question_id') or '')
++        narration_id = self.tour_progress.latest
++        if (not gate or gate.answer or not question_id or not event.get('response_id') or
++                question_id != self.tour_question_id or question_id != arrival.get('informational_question_id') or
++                not narration_id or not self._tour_narration_interrupted(arrival, narration_id) or
++                self._pending_confirmation() or self.guide_pending_resume or self.guide_resume_waiter or
++                self.tour.state.snapshot().phase != 'at_station'):
++            return
++        call_id = uuid.uuid4().hex
++        gate.open(call_id, question_id, narration_id)
++        self.emit('local.tool_result', {'call_id': call_id, 'name': 'answer_guide_question',
++            'wire_name': 'answer_guide_question', 'arguments': '{}',
++            'result': {'ok': True, 'arrival_id': arrival['id']}})
++        self.trace_transport('guide_answer_registered', source='informational_question', question_id=question_id,
++                             response_id=event['response_id'], arrival_id=arrival['id'])
++
+     def _observe_tour_response(self, event):
+         if not self.config.get('enable_tour'):
+             return
+@@ -1514,6 +1578,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      departure_cancelled = prompt
              if kind == 'conversation.item.input_audio_transcription.started':
                  self.tour_input_active = self.tour_reply_pending = True
-+                cached = (self.guide_arrival or {}).get('cached_narration')
-+                if cached:
-+                    cached['manual_resume'] = False
-+                    if cached['status'] == 'playing':
-+                        cached['status'] = 'pausing'
++                arrival = self.guide_arrival or {}
++                arrival.pop('informational_question_id', None)
++                cached = arrival.get('cached_narration')
++                if cached and cached['status'] == 'playing':
++                    self._pause_cached_narration(arrival)
              elif kind == 'conversation.item.input_audio_transcription.completed':
                  self.tour_input_active = False
                  self.tour_reply_pending = True
-@@ -1557,10 +1582,28 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1521,9 +1590,16 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 if question_id and question_id != self.tour_question_id:
+                     self.tour_input_turn += 1
+                     self.tour_question_id = str(question_id)
++                    arrival = self.guide_arrival or {}
++                    text = event.get('text') or event.get('transcript')
++                    if (arrival.get('cached_breakpoint') and arrival.get('auto_resume_after_qa')
++                            and not arrival.get('completed') and is_informational_question(text)):
++                        arrival['informational_question_id'] = self.tour_question_id
+             elif kind.startswith('response.output_') and response_id and response_id not in self.tour_finished_responses:
+                 self.tour_responses.add(response_id)
+                 self.tour_reply_pending = True
++                if kind == 'response.output_audio.started':
++                    self._register_informational_answer(event, self.guide_arrival or {})
+             elif kind in ('response.done', 'response.canceled'):
+                 if not response_id and len(self.tour_responses) == 1:
+                     response_id = next(iter(self.tour_responses))
+@@ -1557,10 +1633,28 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
          if self.tour_motion:
              self.tour_motion.notify()
  
@@ -775,7 +1096,7 @@ index a8bb9f1..e0ae1b8 100644
  
      def _publish_start_prompt(self):
          info = {'session_id': self.id, 'tour_id': self.tour.id, **self.tour_start_prompt.snapshot()}
-@@ -1576,6 +1619,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1576,6 +1670,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              if not self.tour.greeted or self.tour.error or self.tour.state.snapshot().phase != 'waiting_start' or self.tour_input_active:
                  return {'ok': False, 'error': '当前不能准备前往第一站。'}
              prompt = self.tour_start_prompt
@@ -784,7 +1105,7 @@ index a8bb9f1..e0ae1b8 100644
              if prompt and prompt.turn == self.tour_input_turn:
                  if prompt.status not in prompt.ACTIVE:
                      return {'ok': False, 'error': '本轮出发已取消，请等待游客新一轮明确同意。'}
-@@ -1609,6 +1654,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1609,6 +1705,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              if prompt.result is not None:
                  return {**copy.deepcopy(prompt.result), 'already_requested': True}
              try:
@@ -792,7 +1113,7 @@ index a8bb9f1..e0ae1b8 100644
                  prompt.verify(proof)
                  if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or
                          self.tour.state.snapshot().phase != 'waiting_start' or self.tour_input_active or
-@@ -1715,6 +1761,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1715,6 +1812,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                  raise StationBindingError('next_not_available','当前没有可前往下一站的有效本站介绍，请按实际阶段回应。')
              if state.station_index >= len(state.stations)-1:
                  raise StationBindingError('last_station','已经是最后一站，没有下一站；可以继续提问。')
@@ -801,7 +1122,7 @@ index a8bb9f1..e0ae1b8 100644
              logical='go_to_next_station' if arrival.get('completed') else 'request_skip_station'
              self.trace_transport('action_context_enforced',wire_name=REQUEST_NEXT_TOOL['name'],logical_name=logical,
                  call_question_id=context['question_id'],**asdict(source))
-@@ -1951,10 +1999,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1951,10 +2050,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              options = {}
          if not isinstance(options, dict):
              raise ValueError('到站配置必须是对象。')
@@ -814,7 +1135,7 @@ index a8bb9f1..e0ae1b8 100644
                  not isinstance(result['auto_resume_after_qa'], bool) or
                  not isinstance(result['auto_next_station'], bool)):
              raise ValueError('到站配置无效。')
-@@ -1998,13 +2046,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -1998,13 +2097,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                                   speed_multiplier=motion['speed_multiplier'], state=motion['state'])
              return {'session_id': self.id, 'tour_id': self.tour.id, 'motion': motion}
  
@@ -832,7 +1153,7 @@ index a8bb9f1..e0ae1b8 100644
          with self.tour.lock:
              if tour_id != self.tour.id or navigation_id != self.tour.state.snapshot().navigation_id or not navigation_id:
                  raise ValueError('导览或导航行程已失效。')
-@@ -2014,8 +2063,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2014,8 +2114,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                  return copy.deepcopy(self.tour_arrival_info)
              if self.tour_arrival_wait.job:
                  return self._arrival_pending_info()
@@ -842,7 +1163,7 @@ index a8bb9f1..e0ae1b8 100644
              self.tour.simulate_arrival(tour_id, navigation_id)
              if self.tour_arrival_error:
                  raise ValueError(self.tour_arrival_error)
-@@ -2024,10 +2072,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2024,10 +2123,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
      def _tour_arrived(self, state):
          # Physical arrival is committed by TourController before this callback.
          # Preparing tools and sending speech require a separate playback receipt.
@@ -859,7 +1180,7 @@ index a8bb9f1..e0ae1b8 100644
          with self.state_lock:
              travel = self._travel_active()
              if travel and travel.action == 'resume' and travel.navigation_id == state['navigation_id']:
-@@ -2128,26 +2180,31 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2128,26 +2231,30 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
          # claim/update/send transaction, serialized against incoming ASR events.
          context = self.tour_arrival_context
          state, material, options = context['state'], context['material'], context['options']
@@ -873,8 +1194,7 @@ index a8bb9f1..e0ae1b8 100644
 -                if self.arrival_orchestration != 'client':
 +                           'navigation_id': state['navigation_id'], 'started': bool(clips), 'call_id': None}
 +                if clips:
-+                    arrival['cached_narration'] = dict(clips=clips, index=0, response_id=None,
-+                                                       status='ready', manual_resume=False)
++                    arrival['cached_narration'] = dict(clips=clips, index=0, response_id=None, status='ready')
 +                elif self.arrival_orchestration != 'client':
                      arrival['greeting_gate'] = TourArrivalGreeting(options['mode'], self.tour_arrival_wait.responses)
                  if self.resume_orchestration != 'client':
@@ -895,7 +1215,7 @@ index a8bb9f1..e0ae1b8 100644
              # Serialized upstream order: active station prompt/tools, then TTS.
              self._send_update_payload({'type': 'session.update', 'session': {
                  'instructions': self._instructions(), 'tools': self._configured_tools()}})
-@@ -2160,7 +2217,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2160,7 +2267,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                                   auto_next_station=options.get('auto_next_station', False),
                                   material_version=material['version'],
                                   auto_resume_after_qa=options.get('auto_resume_after_qa', False))
@@ -907,7 +1227,7 @@ index a8bb9f1..e0ae1b8 100644
          except Exception as exc:
              self.tour_arrival_error = '到站讲解准备失败，请重新连接后重试。'
              self.tour_arrival_wait.fail('preparation_failed')
-@@ -2171,6 +2231,72 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2171,6 +2281,76 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                                                   'message': self.tour_arrival_error})
              raise ValueError(self.tour_arrival_error) from exc
  
@@ -915,17 +1235,31 @@ index a8bb9f1..e0ae1b8 100644
 +        item = arrival['cached_narration']
 +        response_id = uuid.uuid4().hex
 +        self.robot_audio.play_cached(response_id, item['clips'][item['index']])
-+        item.update(response_id=response_id, status='playing', manual_resume=False)
++        item.update(response_id=response_id, status='playing')
 +        arrival['answer_gate'] = GuideAnswerGate()
 +        self.tour_progress.cached_narration(arrival['id'], response_id)
 +        self._publish_cached_narration(arrival)
 +
-+    def _publish_cached_narration(self, arrival):
++    def _publish_cached_narration(self, arrival, **fields):
 +        item = arrival['cached_narration']
 +        info = dict(arrival_id=arrival['id'], response_id=item['response_id'], status=item['status'],
 +                    sentence_index=item['index'], sentence_count=len(item['clips']))
-+        self.emit('local.fixed_narration', {'session_id': self.id, **info})
++        self.emit('local.fixed_narration', {'session_id': self.id, **info, **fields})
 +        self.trace_transport('fixed_narration', **info)
++
++    def _pause_cached_narration(self, arrival):
++        item = arrival['cached_narration']
++        # Earlier sentences have full playback receipts. The current SDK sample
++        # count cannot locate a character inside this precomposed clip.
++        lines = list(sentences(arrival['material']['facts']))
++        arrival['cached_breakpoint'] = {
++            'response_id': item['response_id'], 'sentence_index': item['index'],
++            'heard_through': '\n'.join(lines[:item['index']]),
++            'remaining_text': '\n'.join(lines[item['index']:]),
++        }
++        item['status'] = 'paused'
++        self._publish_cached_narration(arrival, resume_naturally=True)
++        del arrival['cached_narration']
 +
 +    def _observe_cached_playback(self, playback):
 +        kind, response = playback['event'], playback['response_id']
@@ -937,26 +1271,16 @@ index a8bb9f1..e0ae1b8 100644
 +            if (not item or self.closed.is_set() or self.close_requested.is_set() or
 +                    self.tour.state.snapshot().phase != 'at_station'):
 +                return
-+            gate = arrival['answer_gate']
 +            proof = dict(response_id=response, audio_done=True, playback_drained=True, playback_complete=True,
 +                         scheduled_seconds=playback['played_samples'] / 16000)
-+            if response != item['response_id']:
-+                if (kind in ('drained', 'tail_elapsed') and gate.answer and response == gate.answer['response_id'] and
-+                        gate.report(gate.answer['call_id'], proof)):
-+                    self._evaluate_guide_answer(gate)
-+                return
-+            if item['status'] not in ('playing', 'pausing'):
++            if response != item['response_id'] or item['status'] != 'playing':
 +                return
 +            if kind == 'failed':
 +                item['status'] = 'failed'
 +                self._publish_cached_narration(arrival)
 +                return
-+            if (kind == 'interrupted' or item['status'] == 'pausing' or self.tour_input_active or
-+                    self._pending_confirmation()):
-+                item['status'] = 'paused'
-+                self._publish_cached_narration(arrival)
-+                if gate.answer and gate.answer['played']:
-+                    self._evaluate_guide_answer(gate)
++            if kind == 'interrupted' or self.tour_input_active or self._pending_confirmation():
++                self._pause_cached_narration(arrival)
 +                return
 +            if item['index'] + 1 < len(item['clips']):
 +                item['index'] += 1
@@ -980,7 +1304,7 @@ index a8bb9f1..e0ae1b8 100644
      def report_tour_greeting_playback(self, data):
          if not self.tour or self.arrival_orchestration == 'client':
              raise ValueError('当前会话未启用后端到站编排。')
-@@ -2213,13 +2339,18 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2213,13 +2393,21 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
          with self.tour.lock:
              with self.state_lock:
                  arrival = self.guide_arrival
@@ -995,12 +1319,15 @@ index a8bb9f1..e0ae1b8 100644
 +                cached = arrival.get('cached_narration')
 +                if cached and (cached['status'] != 'completed' or proof.get('response_id') != cached['response_id']):
 +                    raise ValueError('预合成讲稿还未收到末句的完整播放回执。')
++                boundary = arrival.get('cached_breakpoint')
++                if boundary and proof.get('response_id') == boundary['response_id']:
++                    raise ValueError('需要本次自然续讲的完整播放回执。')
                  try:
 +                    self._require_robot_playback(proof)
                      changed = self.tour_progress.complete(arrival_id, proof)
                  except ValueError:
                      self.trace_transport('tour_completion_rejected', arrival_id=arrival_id,
-@@ -2239,40 +2370,74 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2239,40 +2427,74 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                                   response_id=proof['response_id'], run_id=proof['run_id'], phase=state['phase'],
                                   unlabelled_audio_chunks=self.tour_progress.responses[proof['response_id']].get('unlabelled_audio_chunks', 0))
              self.emit('local.tour_completed', info)
@@ -1100,7 +1427,7 @@ index a8bb9f1..e0ae1b8 100644
      def cancel_departure_prompt(self, tour_id, navigation_id, arrival_id, prompt_id, reason):
          with self.state_lock:
              prompt = self.tour_departure_prompt
-@@ -2393,7 +2558,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2393,7 +2615,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
              arrival, state = self.guide_arrival, self.tour.state.snapshot()
              if (not arrival or arrival['id'] != expected_arrival_id or not arrival.get('started') or
                      arrival.get('completed') or state.phase != 'at_station' or self.tour.error or
@@ -1110,7 +1437,7 @@ index a8bb9f1..e0ae1b8 100644
                  return {'ok': False, 'error': '当前不处于可申请跳过的未完成站点。'}
              previous = self.tour_skip_confirmation
              if self.tour_end_confirmation and self.tour_end_confirmation.cancel('new_next_station_request'):
-@@ -2460,6 +2626,19 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2460,6 +2683,19 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      '以上待出发状态只描述本轮工具后的回复阶段。后续程序若已反馈 moving 或正在前往，说明提示已经播完并出发；再次同意只按最新状态说明正在前往，不再说仍在本站等出发提示。'
                      '若这句提示被打断或播放失败，本次出发取消，先处理游客发言。之后只有游客新一轮明确要求时重新调用 request_next_station；尚未讲完的本站需重新询问跳过。'}
  
@@ -1130,7 +1457,7 @@ index a8bb9f1..e0ae1b8 100644
      def _next_tour_station(self, expected_arrival_id, auto_proof=None, skip_request_id=None, request_context=None):
          with self.tour.lock:
              with self.state_lock:
-@@ -2476,6 +2655,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2476,6 +2712,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      if prompt.result is not None:
                          return {**copy.deepcopy(prompt.result), 'already_requested': True}
                      try:
@@ -1138,7 +1465,7 @@ index a8bb9f1..e0ae1b8 100644
                          prompt.verify(auto_proof.get('proof') or {})
                      except ValueError as exc:
                          if prompt.status == 'cancelled':
-@@ -2546,17 +2726,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2546,17 +2783,7 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                      scheduled_seconds=auto_proof['proof']['scheduled_seconds'])
                  prompt.status = 'departed'
                  self._publish_departure_prompt()
@@ -1157,63 +1484,79 @@ index a8bb9f1..e0ae1b8 100644
              # Browser retires old playback and callbacks before any new-station event.
              self.emit('local.tour_departing', context)
              result = (self.tour.skip_station(arrival['material']['id'], context['navigation_id']) if skipping else
-@@ -2654,6 +2824,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
-                     '游客之后提出新问题或追问时，仍先调用当前提供的本站答疑工具，不因已有资料而跳过。'
-                     '后续只有游客另外明确表达前往意图且当前确实提供相应工具时，才使用该工具；'
-                     '不要在这次答疑结束后自行追加前往工具调用。')
-+            elif arrival.get('cached_narration'):
-+                instruction = ('请结合本站资料自然、简短地回答这个具体问题，然后结束本轮。'
-+                               '由程序按实际进度继续播放固定讲稿。')
-             elif arrival["auto_resume_after_qa"]:
-                 instruction = '请结合当前站点资料自然回答游客刚才的问题，回答结束即可。'
-                 if self.config.get('enable_tour'):
-@@ -2701,12 +2874,14 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
-         arrival = self.guide_arrival
-         answer = gate.answer
-         state = self.tour.state.snapshot()
-+        cached = arrival.get('cached_narration')
-         if (self.closed.is_set() or self.close_requested.is_set() or self.tour.closed or self.tour.error or
-                 self.tour_input_active or self.tour_arrival_wait.reason() or
-+                (cached and cached['status'] != 'paused') or
-                 state.phase != 'at_station' or state.navigation_id != arrival['navigation_id'] or
-                 answer['question_id'] != self.tour_question_id or answer['narration_id'] != self.tour_progress.latest):
-             return
--        allowed = (arrival['auto_resume_after_qa'] and not arrival.get('completed') and
-+        allowed = ((arrival['auto_resume_after_qa'] or (cached and cached['manual_resume'])) and not arrival.get('completed') and
-                    not self.guide_pending_resume and not self.guide_resume_waiter and
-                    not any(item and item.arrival_id == arrival['id']
-                            for item in (self.tour_skip_confirmation, self.tour_end_confirmation)))
-@@ -2717,7 +2892,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
-             self.trace_transport('guide_answer_decision', **scope, decision=decision, mode=self.resume_orchestration,
-                                  observed=observed if observed in ('wait', 'auto') else None)
-             if self.resume_orchestration == 'server' and decision == 'auto':
--                self.emit('local.guide_auto_resume', {'session_id': self.id, **scope, 'resume_id': answer['resume_id']})
-+                if cached:
-+                    self._play_cached_sentence(arrival)
-+                else:
-+                    self.emit('local.guide_auto_resume', {'session_id': self.id, **scope, 'resume_id': answer['resume_id']})
+@@ -2694,6 +2921,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             if (not gate or data.get('tour_id') != self.tour.id or data.get('arrival_id') != arrival.get('id') or
+                     data.get('navigation_id') != state.navigation_id or state.navigation_id != arrival['navigation_id']):
+                 raise ValueError('答疑播放回报所属的访问已失效。')
++            if arrival.get('cached_breakpoint') and self.robot_audio:
++                self._require_robot_playback(data.get('proof'))
+             if gate.report(data.get('call_id'), data.get('proof')):
+                 self._evaluate_guide_answer(gate, observed=data.get('observed'))
  
-     def plan_guide_resume(self, data):
-         mode = self.resume_orchestration
-@@ -2862,6 +3040,17 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2748,8 +2977,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                     raise ValueError('游客轮次已变化。')
+                 return {'plan': copy.deepcopy(reservation['plan'])}
+             narration_ids = {key for key, item in self.tour_progress.responses.items()
+-                             if item.get('arrival_id') == arrival['id']}
+-            plan = choose_resume_plan(data.get('history'), data.get('current_run_id'), narration_ids)
++                             if item.get('arrival_id') == arrival['id'] and not item.get('cached')}
++            boundary = arrival.get('cached_breakpoint')
++            plan = choose_resume_plan(data.get('history'), data.get('current_run_id'), narration_ids, boundary)
++            if boundary and not plan['anchor'] and 'cached' not in plan:
++                plan['cached'] = boundary
+             observed = data.get('observed')
+             self.trace_transport('guide_resume_plan', arrival_id=arrival['id'], resume_id=resume_id, mode=mode,
+                                  fallback=plan['fallback'], matches_client=(observed == plan if mode == 'shadow' else None),
+@@ -2797,6 +3029,8 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                 plan = arrival.pop('resume_plan')['plan']
+                 anchor, fallback = plan['anchor'], plan['fallback']
+             self.guide_pending_resume = {"id": resume_id, "anchor": anchor, "fallback": fallback}
++            if backend and plan.get('cached'):
++                self.guide_pending_resume['cached'] = plan['cached']
+             if backend and reservation['trigger'] == 'automatic':
+                 self.guide_pending_resume['automatic'] = True
+             self.guide_resume_ready.set()
+@@ -2862,6 +3096,9 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
                  # with the same post-cancel isolation as the stable cancel tool.
                  resume_scope = self._action_scope()
                  resume_question_id = self.tour_question_id
 +            arrival = self.guide_arrival or {}
-+            cached = arrival.get('cached_narration')
-+            if cached:
-+                if (cached['status'] not in ('paused', 'pausing') or not call_id or
-+                        not self.tour_question_id or self._pending_confirmation()):
-+                    return {'ok': False, 'error': '当前没有可续讲的固定讲稿断点。'}
-+                cached['manual_resume'] = True
-+                arrival['answer_gate'] = GuideAnswerGate()
-+                arrival['answer_gate'].open(call_id, self.tour_question_id, self.tour_progress.latest)
-+                return {'ok': True, 'cached_resume': True, 'arrival_id': arrival['id'],
-+                        'instruction': '请只说一句“好，我接着讲。”然后结束本轮。语音播完后，程序会从本地讲稿的断点继续。'}
++            if arrival.get('cached_narration'):
++                return {'ok': False, 'error': '当前没有暂停的讲稿。'}
              if not self.guide_pending_resume and call_id and self.guide_arrival and self.guide_arrival["started"]:
                  if self.guide_resume_waiter:
                      return {"ok": False, "error": "已有续讲工具调用正在等待断点。"}
-@@ -2949,6 +3138,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2896,7 +3133,15 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+             anchor = pending["anchor"]
+             result = {"ok": True, "arrival_id": arrival["id"], "resume_id": pending["id"],
+                       "material": copy.deepcopy(arrival["material"])}
+-            if anchor:
++            cached = pending.get('cached')
++            if cached:
++                result.update(heard_through=cached['heard_through'], remaining_text=cached['remaining_text'],
++                    instruction=('先用一句简短口语回顾刚才实际讲到的具体内容，再自然衔接到本站剩余内容。'
++                                 '回顾以已完整播放的内容为准，合适时顺带承接刚才的答疑。'
++                                 '如果还没有完整播完一句，就用一句口语带入待讲内容。'
++                                 '把待讲原稿当作事实清单，用自己的措辞重新组织句子，保留专业名称和具体事实并讲完待讲内容。'
++                                 '已完整播放的内容回顾一句即可。断点所在句按尚未完整听到处理。'))
++            elif anchor:
+                 i, text = anchor["index"], anchor["text"]
+                 if pending["fallback"]:
+                     opening = "请先简短道歉，说明自己没记清刚才讲到哪里，所以会从稍早的位置继续，例如‘抱歉，我没记清刚才讲到哪儿了，我往前一点继续介绍’。"
+@@ -2907,6 +3152,12 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+                                "instruction": "上次讲解大致停在听过内容的末尾。" + opening + "再简要回顾刚才介绍的主题，例如‘刚才我们聊了……’，然后自然衔接介绍还没讲到的内容。不要逐字接续中断的残句，不要照念断点或播放时间；允许少量重复，以免漏讲。请以站点资料为准。"})
+             else:
+                 result["instruction"] = "暂时没有可靠的已讲位置，请先简短道歉，说明自己没记清刚才讲到哪里，所以需要从头介绍，例如‘抱歉，我没记清刚才讲到哪儿了，我从头给你介绍一下’。然后根据站点资料重新讲解。"
++            if not cached and (boundary := arrival.get('cached_breakpoint')):
++                result.update(precomposed_heard=boundary['heard_through'],
++                              precomposed_remaining=boundary['remaining_text'])
++                result['instruction'] += ('请以本轮自然讲解的断点为主，并对照预合成阶段尚未讲完的原稿，'
++                                          '用自己的措辞补齐本站剩余内容，保持专业名称和具体事实准确。'
++                                          '开头回顾要说清刚才实际讲到了什么，再接到还没讲的内容。')
+             if cancelled_skip:
+                 result['skip_cancelled'] = True
+                 result['instruction'] = ('已取消跳过，仍在本站，不请求前往下一站。本次回复直接恢复讲解，不再询问是否跳过或等待另一句继续。'
+@@ -2949,6 +3200,11 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
          self._wait_ready()
          self.ws.send_json({"type": "input_audio_buffer.commit", "event_id": uuid.uuid4().hex})
  
@@ -1225,7 +1568,7 @@ index a8bb9f1..e0ae1b8 100644
      def _remember_sent_payload(self, payload):
          with self.state_lock:
              self.sent_state = {
-@@ -2970,6 +3164,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
+@@ -2970,6 +3226,10 @@ class DuplexSession(TravelEndSupport,RouteFinishSupport):
  
      def update_runtime_config(self, config):
          self._wait_ready()
@@ -1236,7 +1579,7 @@ index a8bb9f1..e0ae1b8 100644
          self.config.update(config)
          if "tool_root" in config:
              self.tools = LocalFileTools(self.config["tool_root"])
-@@ -3184,8 +3382,10 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3184,8 +3444,10 @@ class Handler(SimpleHTTPRequestHandler):
                          "file_tools": not bool(getattr(self.server, 'lan_access', None))})
          elif parsed.path == '/api/robot/status':
              hub = getattr(self.server, 'robot_navigation', None)
@@ -1248,7 +1591,7 @@ index a8bb9f1..e0ae1b8 100644
          elif parsed.path in ('/api/audio_ws', '/api/network/ws'):
              try:
                  self._audio_websocket(parsed)
-@@ -3304,6 +3504,7 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3304,6 +3566,7 @@ class Handler(SimpleHTTPRequestHandler):
  
      def _create_session(self):
          data = self._body()
@@ -1256,7 +1599,7 @@ index a8bb9f1..e0ae1b8 100644
          api_key = str(data.get("api_key", "")).strip()
          if not api_key:
              raise ValueError("api_key is required")
-@@ -3328,7 +3529,7 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3328,7 +3591,7 @@ class Handler(SimpleHTTPRequestHandler):
                  (resume_orchestration != 'client' and not data.get('enable_tour'))):
              raise ValueError('续讲编排模式需要启用多站点导览。')
          if audio_backend not in ('browser', 'robot') or (audio_backend == 'robot' and navigation_backend != 'ros2'):
@@ -1265,7 +1608,7 @@ index a8bb9f1..e0ae1b8 100644
          if navigation_backend == 'ros2':
              hub = getattr(self.server, 'robot_navigation', None)
              if not data.get('enable_tour') or hub is None:
-@@ -3339,8 +3540,18 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3339,8 +3602,18 @@ class Handler(SimpleHTTPRequestHandler):
                  if audio_backend == 'robot':
                      media_hub = getattr(self.server, 'robot_audio', None)
                      if not media_hub or data.get('output_format', DEFAULT_OUTPUT_FORMAT) != DEFAULT_OUTPUT_FORMAT:
@@ -1279,13 +1622,13 @@ index a8bb9f1..e0ae1b8 100644
 +                        if arrival_orchestration != 'server' or resume_orchestration != 'server':
 +                            raise ValueError('预合成讲稿需要启用服务端到站和续讲编排。')
 +                        if media_hub.g1_live and media.clock_source != 'g1_sdk_guard':
-+                            raise ValueError('按句续讲需要已标定的机身播放回执。')
++                            raise ValueError('预合成讲稿需要已标定的机身播放回执。')
 +                        data['_sentence_audio'] = load_route_audio(cache, setup[0], data)
 +                        data['enable_proactive_speak'] = False
                  session = STATE.create(data, navigation_setup=setup, robot_audio=media)
              except Exception:
                  setup[1].close()
-@@ -3422,13 +3633,7 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3422,13 +3695,7 @@ class Handler(SimpleHTTPRequestHandler):
          session = STATE.get(data.get("session_id"))
          if not session or not session.config.get("enable_tour"):
              raise ValueError("请先连接多站点导览模式。")
@@ -1300,7 +1643,7 @@ index a8bb9f1..e0ae1b8 100644
          self._json({"ok": True, "session_id": session.id, "state": state})
  
      def _tour_options_update(self):
-@@ -3468,7 +3673,7 @@ class Handler(SimpleHTTPRequestHandler):
+@@ -3468,7 +3735,7 @@ class Handler(SimpleHTTPRequestHandler):
          if not session or not session.config.get('enable_tour'):
              raise ValueError('请先连接多站点导览模式。')
          info = session.simulate_tour_arrival(data.get('tour_id'), data.get('navigation_id'),
@@ -1309,7 +1652,7 @@ index a8bb9f1..e0ae1b8 100644
                                              data.get('auto_next_station', False))
          self._json({'ok': True, **info})
  
-@@ -3860,8 +4065,13 @@ def main():
+@@ -3860,8 +4127,13 @@ def main():
      parser.add_argument("--lan-access-file", default=str(Path(__file__).with_name('.local') / 'lan-access-code.txt'))
      parser.add_argument("--lan-cert", help="Optional PEM server certificate for direct LAN HTTPS")
      parser.add_argument("--lan-key", help="PEM private key paired with --lan-cert")
@@ -1323,7 +1666,7 @@ index a8bb9f1..e0ae1b8 100644
      if bool(args.lan_cert) != bool(args.lan_key):
          parser.error('--lan-cert and --lan-key must be supplied together')
      if args.lan_cert and not args.lan_host:
-@@ -3875,9 +4085,12 @@ def main():
+@@ -3875,9 +4147,12 @@ def main():
      handler = functools.partial(Handler, directory=args.static_dir)
      with ExitStack() as stack:
          server = stack.enter_context(QuietThreadingHTTPServer((args.host, args.port), handler))
@@ -1337,7 +1680,7 @@ index a8bb9f1..e0ae1b8 100644
          if args.lan_host:
              host = ipaddress.IPv4Address(args.lan_host)
              if host.is_unspecified or host.is_loopback or not host.is_private:
-@@ -3895,6 +4108,8 @@ def main():
+@@ -3895,6 +4170,8 @@ def main():
                  if robot_token and scheme == 'https':
                      listener.robot_navigation = server.robot_navigation
                      listener.robot_token = robot_token
@@ -1347,7 +1690,7 @@ index a8bb9f1..e0ae1b8 100644
                  stack.callback(listener.shutdown)
                  print(f'LAN / NAS target: {scheme}://{host}:{listener.server_port}/', flush=True)
 diff --git a/static/app.js b/static/app.js
-index 817c6e9..7b78168 100644
+index 817c6e9..6dd2367 100644
 --- a/static/app.js
 +++ b/static/app.js
 @@ -418,7 +418,7 @@ function initResizableColumns() {
@@ -1430,7 +1773,34 @@ index 817c6e9..7b78168 100644
      if (sessionId !== expectedSession || tourState?.tour_id !== expectedTour) return;
      observeTourArrival(info);
    } catch (error) {
-@@ -3982,6 +3984,7 @@ els.connectBtn.addEventListener("click", async () => {
+@@ -3520,11 +3522,7 @@ async function prepareToolResume(msg) {
+   }
+   toolResume = {target, session: expectedSession, id, callId: msg.call_id};
+   try {
+-    const deadline = Date.now() + 3000;
+-    while (target.phase === 'resume_wait' && target.resumeId === id &&
+-           target.snapshot().checkpoint?.breakpoint?.status === 'pending' && Date.now() < deadline) {
+-      await new Promise(resolve => setTimeout(resolve, 100));
+-    }
++    await target.waitForResumeBreakpoint(() => target.phase === 'resume_wait' && target.resumeId === id);
+     if (arrivalGuide !== target || sessionId !== expectedSession || target.phase !== 'resume_wait' || target.resumeId !== id) return false;
+     const plan = await tourArrival.resumePlan(target, id);
+     if (arrivalGuide !== target || sessionId !== expectedSession || !target.beginResume(id, plan, questionId)) {
+@@ -3554,11 +3552,8 @@ async function requestGuideResume(trigger = 'manual', qaToken = null) {
+   const target = arrivalGuide, expectedSession = sessionId, id = qaToken?.resumeId || crypto.randomUUID();
+   if (!target.requestResume(id, trigger)) return;
+   try {
+-    const deadline = Date.now() + 3000;
+-    while (target.phase === 'resume_wait' && target.resumeId === id &&
+-           target.snapshot().checkpoint?.breakpoint?.status === 'pending' && Date.now() < deadline) {
+-      await new Promise(resolve => setTimeout(resolve, 100));
+-    }
++    await target.waitForResumeBreakpoint(() => target.phase === 'resume_wait' && target.resumeId === id &&
++      (trigger !== 'automatic' || guideQa.valid(qaToken)));
+     if (arrivalGuide !== target || sessionId !== expectedSession || target.phase !== 'resume_wait' || target.resumeId !== id ||
+         (trigger === 'automatic' && !guideQa.valid(qaToken))) {
+       if (arrivalGuide === target && target.resumeId === id) target.cancelResume('续讲条件已变化，请手动继续讲解。');
+@@ -3982,6 +3977,7 @@ els.connectBtn.addEventListener("click", async () => {
        if (msg.type === 'local.tour_motion') { tourMap.apply(msg); tourSpeed.observe(msg); }
        if (msg.type === 'local.tour_start_prompt') tourStart.apply(msg);
        if (msg.type === 'local.tour_arrival') observeTourArrival(msg);
@@ -1438,6 +1808,83 @@ index 817c6e9..7b78168 100644
        if (msg.type === 'local.tour_greeting_decision' && tourArrival.greetingDecision(msg)) {
          stopGreetingWatch();
          sendInternalGuideSpeech(arrivalGuide, sessionId);
+diff --git a/static/arrival-guide.js b/static/arrival-guide.js
+index c586f00..65dae93 100644
+--- a/static/arrival-guide.js
++++ b/static/arrival-guide.js
+@@ -46,6 +46,22 @@
+       if (this.pendingTool) { const saved = this.pendingTool; this.pendingTool = null; this.tool(saved); }
+       return true;
+     }
++    pausePrecomposed(info, sessionId) {
++      if (info?.status !== 'paused' || info.arrival_id !== this.arrivalId || !info.response_id ||
++          !['announcing', 'waiting'].includes(this.phase)) return false;
++      const started = this.guide.start();
++      if (!started.changed) return false;
++      const runId = started.state.run.id;
++      this.guide.dispatch({type: 'interrupted', runId});
++      this.checkpoint = {runId, parentRunId: null, arrivalId: this.arrivalId, station: this.station,
++        sessionId, responseId: info.response_id, text: '',
++        breakpoint: {status: 'uncertain', reason: 'precomposed_sentence', position: null},
++        description: '已记录预合成讲稿最后一句完整播放的位置。'};
++      this.history.push(this.checkpoint);
++      this.phase = 'paused';
++      this.changed();
++      return true;
++    }
+     speechStarted(internal = false, current = null, sessionId = '') {
+       if (!internal) this.lastQuestionId = null;
+       if (!internal && ['resume_wait', 'resuming'].includes(this.phase)) {
+@@ -106,6 +122,15 @@
+       if (!['manual', 'tool', 'automatic'].includes(trigger)) return false;
+       this.resumeId = id; this.resumeTrigger = trigger; this.resumePlan = null; this.error = null; this.phase = 'resume_wait'; this.changed(); return true;
+     }
++    async waitForResumeBreakpoint(active) {
++      const hybrid = this.history[0]?.breakpoint?.reason === 'precomposed_sentence';
++      const deadline = Date.now() + (hybrid && this.resumeTrigger === 'automatic' ? 10000 : 3000);
++      while (active() && Date.now() < deadline) {
++        const breakpoint = this.checkpoint?.breakpoint;
++        if (breakpoint?.status !== 'pending' || breakpoint.confirmedFallback) break;
++        await new Promise(resolve => setTimeout(resolve, 100));
++      }
++    }
+     selectResume() {
+       if (this.phase !== 'resume_wait') return null;
+       const byRun = new Map(this.history.map(item => [item.runId, item]));
+diff --git a/static/breakpoint.js b/static/breakpoint.js
+index 19eb547..cb4c38d 100644
+--- a/static/breakpoint.js
++++ b/static/breakpoint.js
+@@ -199,8 +199,13 @@
+       if (this.frozen === null) return {...base, reason: 'playback_unavailable'};
+       if (this.frozen <= 0) return {...base, reason: 'not_started'};
+       if (invalid) return {...base, reason: 'invalid_alignment'};
+-      if (waiting && !this.timedOut) return {...base, status: 'pending', reason: 'alignment_in_progress'};
+-      if (waiting && this.timedOut) return {...base, reason: 'alignment_timeout'};
++      if (waiting) {
++        const best = this.audioExtentKnown ? this.result({ignorePending: true}) : null;
++        if (best?.status === 'available') base.confirmedFallback = best.position;
++        else if (best?.confirmedFallback) base.confirmedFallback = best.confirmedFallback;
++        if (this.timedOut) return {...base, reason: 'alignment_timeout'};
++        return {...base, status: 'pending', reason: 'alignment_in_progress'};
++      }
+       if (!matched) return {...base, reason: 'no_match'};
+       if (this.audioExtentKnown && this.serverAudioSeconds + 1 / PCM_SAMPLE_RATE < this.frozen) {
+         return {...base, reason: 'audio_not_processed'};
+@@ -215,7 +220,12 @@
+       }
+       const lag = this.frozen - matched.start;
+       if (/不稳定|不支持|停滞/.test(this.status)) return {...base, reason: 'alignment_unstable'};
+-      if (lag > 1.5) return {...base, reason: 'alignment_lag'};
++      if (lag > 1.5) {
++        // A validated earlier character can still anchor this same narration
++        // even when the exact interruption point has not been aligned.
++        if (this.audioExtentKnown) base.confirmedFallback = base.nearestConfirmed;
++        return {...base, reason: 'alignment_lag'};
++      }
+       return {...base, status: 'available', reason: null, position: {...base.nearestConfirmed}};
+     }
+     description() {
 diff --git a/static/index.html b/static/index.html
 index eb4c2df..54f2235 100644
 --- a/static/index.html
@@ -1481,7 +1928,7 @@ index eb4c2df..54f2235 100644
  </body>
  </html>
 diff --git a/static/tour-arrival.js b/static/tour-arrival.js
-index d2df842..c181a23 100644
+index d2df842..bc0cfab 100644
 --- a/static/tour-arrival.js
 +++ b/static/tour-arrival.js
 @@ -16,6 +16,7 @@
@@ -1492,7 +1939,30 @@ index d2df842..c181a23 100644
        this.greetingReports = new Set();
        this.answerReports = new Set();
      }
-@@ -116,18 +117,27 @@
+@@ -79,12 +80,16 @@
+       const context = this.context;
+       if (!context || this.registry.guideFor(context) !== guide || guide.resumeId !== resumeId ||
+           guide.phase !== 'resume_wait') throw new Error('续讲断点所属的访问已变化');
+-      const history = guide.history.map(item => ({
+-        run_id: item.runId, parent_run_id: item.parentRunId || null, response_id: item.responseId || null,
+-        anchor: item.breakpoint?.status === 'available' ? {
+-          text: item.text, index: item.breakpoint.position?.index, char: item.breakpoint.position?.char,
+-        } : null,
+-      }));
++      const history = guide.history.map(item => {
++        const breakpoint = item.breakpoint;
++        const confirmed = breakpoint?.status === 'available' ? breakpoint.position : null;
++        const position = confirmed || breakpoint?.confirmedFallback;
++        return {
++          run_id: item.runId, parent_run_id: item.parentRunId || null, response_id: item.responseId || null,
++          anchor: position ? {text: item.text, index: position.index, char: position.char} : null,
++          ...(position && !confirmed ? {anchor_fallback: true} : {}),
++        };
++      });
+       const data = {session_id: context.sessionId, tour_id: this.getTourState()?.tour_id,
+         navigation_id: context.navigationId, arrival_id: context.arrivalId, resume_id: resumeId,
+         trigger: guide.resumeTrigger, current_run_id: guide.checkpoint?.runId, history};
+@@ -116,18 +121,33 @@
            !this.answerReports.has(info.call_id)) return null;
        return qa.backendResume(info, guide);
      }
@@ -1500,7 +1970,13 @@ index d2df842..c181a23 100644
 +      const context = this.context;
 +      if (!context || this.fixedNarrationStatus === null || info.session_id !== context.sessionId ||
 +          info.arrival_id !== context.arrivalId) return false;
-+      this.fixedNarrationStatus = info.status;
++      if (info.resume_naturally === true) {
++        const guide = this.registry.guideFor(context);
++        if (!guide?.pausePrecomposed(info, context.sessionId)) return false;
++        this.fixedNarrationStatus = null;
++      } else {
++        this.fixedNarrationStatus = info.status;
++      }
 +      return true;
 +    }
      depart(info) {
@@ -1521,7 +1997,7 @@ index d2df842..c181a23 100644
        return responses;
      }
      end(info) {
-@@ -137,9 +147,10 @@
+@@ -137,9 +157,10 @@
            this.getTourState()?.phase !== 'ended') return null;
        const guide = this.registry.guideFor(context);
        const routeFinished=info.ending_scope==='route_finished';
@@ -1533,7 +2009,7 @@ index d2df842..c181a23 100644
        return [...guide.responses.keys()];
      }
      apply(info) {
-@@ -153,6 +164,7 @@
+@@ -153,6 +174,7 @@
        const context = this.registry.open({arrivalId: info.arrival_id, navigationId: info.navigation_id,
          material: info.material, mode: info.mode, autoResumeAfterQa: info.auto_resume_after_qa});
        this.context = context;
@@ -1564,6 +2040,79 @@ index 6eb01d1..3e63f12 100644
  (function(global) {
    'use strict';
    const active=['waiting_audio','playing','ready'];
+diff --git a/streaming_alignment.py b/streaming_alignment.py
+index 20f437a..c0a8c3b 100644
+--- a/streaming_alignment.py
++++ b/streaming_alignment.py
+@@ -62,6 +62,7 @@ class AlignmentEngine:
+         self.load_lock = threading.Lock()
+         self.model_lock = threading.Lock()
+         self.model = None
++        self.remote = None
+         self.processor = None
+         self.device = None
+         self.state_lock = threading.Lock()
+@@ -82,7 +83,7 @@ class AlignmentEngine:
+ 
+     def load(self):
+         with self.load_lock:
+-            if self.model is not None:
++            if self.model is not None or self.remote is not None:
+                 return
+             if self.failure:
+                 raise RuntimeError(self.failure)
+@@ -97,13 +98,27 @@ class AlignmentEngine:
+                 stage_start = now
+                 self.set_state('loading', next_phase)
+             try:
+-                import torch
+-                from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+-                stage('imports', '检查设备')
++                from transformers import Wav2Vec2Processor
+                 default = Path(__file__).resolve().parent.parent / 'outputs' / 'audio-alignment-20261103' / 'wav2vec2-zh-model'
+                 model_path = Path(os.environ.get('DUPLEX_ALIGN_MODEL', str(default)))
+                 if not model_path.is_dir():
+                     raise RuntimeError('找不到本地 wav2vec2 模型，请设置 DUPLEX_ALIGN_MODEL。')
++                socket_path = os.environ.get('DUPLEX_ALIGN_SOCKET')
++                if socket_path:
++                    from gpu_alignment import GPUAlignmentClient
++                    stage('imports', '连接 GPU 对齐进程')
++                    client = GPUAlignmentClient(socket_path)
++                    device = client.health()['device']
++                    stage('gpu_connected', '加载文本处理器', device=device, precision='fp16')
++                    self.processor = Wav2Vec2Processor.from_pretrained(str(model_path), local_files_only=True)
++                    self.device, self.remote = device, client
++                    self.set_state('ready', '已就绪')
++                    DIAGNOSTICS.write('init_complete', total_ms=round((time.monotonic() - self.started_at) * 1000, 1),
++                                      device=device, precision='fp16', transport='unix')
++                    return
++                import torch
++                from transformers import Wav2Vec2ForCTC
++                stage('imports', '检查设备')
+                 torch.set_num_threads(4)
+                 device = os.environ.get('DUPLEX_ALIGN_DEVICE', 'cpu')
+                 stage('device_check', '加载文本处理器', device=device)
+@@ -112,7 +127,7 @@ class AlignmentEngine:
+                 dtype = torch.float16 if device.startswith('cuda') else torch.float32
+                 model = Wav2Vec2ForCTC.from_pretrained(str(model_path), local_files_only=True, torch_dtype=dtype).eval()
+                 stage('weights_load', '将模型放入计算设备', dtype=str(dtype))
+-                model = model.to(device)
++                model = model.to(device, dtype=dtype)
+                 if device.startswith('cuda'):
+                     torch.cuda.synchronize()
+                 stage('device_transfer', '预热模型')
+@@ -134,8 +149,10 @@ class AlignmentEngine:
+                 raise
+ 
+     def infer(self, audio):
+-        import torch
+         self.load()
++        if self.remote is not None:
++            return self.remote.infer(audio)
++        import torch
+         with self.model_lock, torch.inference_mode():
+             samples = torch.from_numpy(audio[None]).to(self.device)
+             if self.device.startswith('cuda'):
 diff --git a/test_alignment_http.py b/test_alignment_http.py
 index 65552ee..51327a6 100644
 --- a/test_alignment_http.py
@@ -1589,6 +2138,50 @@ index 65552ee..51327a6 100644
          fake_session.tour.start.assert_not_called()
          status, _ = self.request('/api/tour/begin', {'session_id': 'offline-test'}, 'https://foreign.invalid')
          self.assertEqual(status, 400)
+diff --git a/test_breakpoint.cjs b/test_breakpoint.cjs
+index 27d8dc9..debb105 100644
+--- a/test_breakpoint.cjs
++++ b/test_breakpoint.cjs
+@@ -243,6 +243,39 @@ test('unusable playback and invalid alignment never produce a position', () => {
+   run.discard();
+ });
+ 
++test('timeout retains the latest usable confirmed character as a conservative fallback', async () => {
++  const run = new BreakpointRun({session: 's', encode: () => '', settleTimeoutMs: 15,
++    post: url => url.endsWith('/update') ? new Promise(() => {}) : Promise.resolve({ok: true})});
++  run.textDelta('欢迎来到学院');
++  run.confirmed = [{index: 1, char: '迎', start: .5}];
++  run.audioExtentKnown = true;
++  run.serverAudioSeconds = 1;
++  run.audio(new Uint8Array([0, 0]));
++  run.stopAt(.8);
++  assert.equal(run.result().confirmedFallback.char, '迎');
++  await new Promise(resolve => setTimeout(resolve, 35));
++  const result = run.result();
++  assert.equal(result.reason, 'alignment_timeout');
++  assert.equal(result.position, null);
++  assert.equal(result.confirmedFallback.index, 1);
++});
++
++test('recorded A1 timing retains the confirmed prefix without claiming the interruption character', () => {
++  const run = new BreakpointRun({session: 's', post: async () => ({}), encode: () => ''});
++  run.textDelta('刚才说到电子信息学院研究空天领域的信息与通信技术，还讲了对地观测这个方向。');
++  run.sentText = run.text;
++  run.dirty = false;
++  run.audioExtentKnown = true;
++  run.serverAudioSeconds = 8.746666666666666;
++  run.confirmed = [{index: 23, char: '术', start: 4.2638362414187645}];
++  run.stopAt(7.16);
++  const result = run.result();
++  assert.equal(result.reason, 'alignment_lag');
++  assert.equal(result.position, null);
++  assert.equal(result.confirmedFallback.char, '术');
++  run.discard();
++});
++
+ test('timeout freezes the uncertain checkpoint and releases instead of accepting a late result', async () => {
+   let completeUpdate;
+   const released = [];
 diff --git a/test_departure_prompt.py b/test_departure_prompt.py
 index 7240ae0..54ff49e 100644
 --- a/test_departure_prompt.py
@@ -1891,8 +2484,51 @@ index 0000000..fea1dcc
 +        call(base64.b64encode(clip[640:].ljust(640, b'\0')).decode('ascii')),
 +    ]
 +    media.session.commit_audio.assert_called_once()
+diff --git a/test_stable_current_resume.py b/test_stable_current_resume.py
+index c2729dd..3dfa325 100644
+--- a/test_stable_current_resume.py
++++ b/test_stable_current_resume.py
+@@ -3,10 +3,17 @@ import unittest
+ 
+ import test_tour_arrival as arrivals
+ import test_tour_next as visits
+-from guide_resume_plan import GuideAnswerGate
++from guide_resume_plan import GuideAnswerGate, is_informational_question
+ 
+ 
+ class StableCurrentResumeTests(unittest.TestCase):
++    def test_informational_fallback_preserves_explicit_guide_control(self):
++        for question in ('三加四等于几？', '校园图里有哪些区域？', '卫星怎样定位？'):
++            self.assertTrue(is_informational_question(question))
++        for request in ('请停止讲解，等一下可以吗？', '下一站是什么？', '暂停多久都行', '我想问个问题',
++                        '我可以问你什么？', '继续吧。', '我想结束导览，怎么结束？'):
++            self.assertFalse(is_informational_question(request))
++
+     def make(self):
+         fixture=visits.TourNextTests()
+         session,info=fixture.session()
+@@ -60,6 +67,19 @@ class StableCurrentResumeTests(unittest.TestCase):
+         self.assertIn('稍早', result['instruction'])
+         self.assertNotIn('resume_plan', s.guide_arrival)
+ 
++    def test_backend_uses_conservative_current_anchor_before_an_older_run(self):
++        s, info, _ = self.make()
++        s.resume_orchestration = 'server'
++        facts = self.resume_facts(s, info)
++        older = facts['history'][0]
++        facts['history'].append(dict(run_id='current', parent_run_id=older['run_id'],
++            response_id='narration', anchor_fallback=True, anchor={'text': '然后介绍设备', 'index': 1, 'char': '后'}))
++        facts['current_run_id'] = 'current'
++        plan = s.plan_guide_resume(facts)['plan']
++        self.assertEqual(plan['sourceRunId'], 'current')
++        self.assertEqual(plan['anchor']['char'], '后')
++        self.assertTrue(plan['fallback'])
++
+     def test_backend_rejects_prepared_plan_after_new_guest_speech(self):
+         s, info, _ = self.make()
+         s.resume_orchestration = 'server'
 diff --git a/test_tour_arrival.py b/test_tour_arrival.py
-index 1da0667..0d6af0d 100644
+index 1da0667..17d5e53 100644
 --- a/test_tour_arrival.py
 +++ b/test_tour_arrival.py
 @@ -88,7 +88,7 @@ class TourArrivalTests(unittest.TestCase):
@@ -1922,7 +2558,18 @@ index 1da0667..0d6af0d 100644
              self.assertFalse(session.guide_arrival['started'])
              self.assertTrue(any(event['type'] == 'local.tour_arrival' for event in session.events.queue))
  
-@@ -231,7 +231,7 @@ class TourArrivalTests(unittest.TestCase):
+@@ -223,7 +223,9 @@ class TourArrivalTests(unittest.TestCase):
+             expected = {'arguments': 'invalid_arguments', 'navigation': 'stale_visit', 'closed': 'session_closed'}[failure]
+             self.assertEqual(self.result(session)['result']['error_code'], expected)
+             self.assertFalse(session.guide_arrival['started'])
+-            self.assertEqual(session.trace_transport.call_args.kwargs['error_code'], expected)
++            tool_trace = next(call for call in session.trace_transport.call_args_list
++                              if call.args == ('guide_tool',) and call.kwargs.get('call_id') == 'fail')
++            self.assertEqual(tool_trace.kwargs['error_code'], expected)
+ 
+     def test_navigation_feedback_itself_drives_arrival_and_freezes_route_material(self):
+         session = self.session()
+@@ -231,7 +233,7 @@ class TourArrivalTests(unittest.TestCase):
          self.assertIsNone(session.tour_arrival_info)
          self.assertEqual(session.tour_arrival_wait.snapshot()['status'], 'waiting')
          snapshot = self.arrive(session)
@@ -2088,10 +2735,18 @@ index 14f5d6c..f57fc62 100644
      const sessionResponse = page.waitForResponse(response => response.url().endsWith('/api/session'), {timeout: 12000});
      await page.locator('#heroConnectBtn').click();
 diff --git a/tools/headless_tour.cjs b/tools/headless_tour.cjs
-index 6dd7202..081fd7c 100644
+index 6dd7202..786a1dc 100644
 --- a/tools/headless_tour.cjs
 +++ b/tools/headless_tour.cjs
-@@ -14,7 +14,11 @@ class RemotePcmPlayer {
+@@ -2,7 +2,6 @@
+ 'use strict';
+ 
+ const {randomUUID} = require('node:crypto');
+-const {setTimeout: delay} = require('node:timers/promises');
+ const {BreakpointRun} = require('../static/breakpoint.js');
+ const {DuplexController} = require('../static/duplex-controller.js');
+ const {TourArrival} = require('../static/tour-arrival.js');
+@@ -14,7 +13,11 @@ class RemotePcmPlayer {
    async enqueue() {}
    async finish() {}
    async stop() {}
@@ -2104,7 +2759,7 @@ index 6dd7202..081fd7c 100644
    playbackSnapshot() {
      const report = this.read();
      return report ? {
-@@ -47,8 +51,9 @@ class HeadlessTour {
+@@ -47,8 +50,9 @@ class HeadlessTour {
        createPlayer: responseId => new RemotePcmPlayer(() => this.reports.get(responseId)),
      });
      this.arrival = new TourArrival({getSessionId, getTourState, getOrchestration,
@@ -2115,7 +2770,18 @@ index 6dd7202..081fd7c 100644
        this.qa = new GuideQa();
        this.internal = false;
      }});
-@@ -132,7 +137,7 @@ class HeadlessTour {
+@@ -112,9 +116,7 @@ class HeadlessTour {
+       (trigger !== 'automatic' || this.qa.valid(token));
+     const body = {session_id: this.sessionId, arrival_id: guide.arrivalId, resume_id: id};
+     try {
+-      for (let i = 0; i < 30 && access() && guide.checkpoint?.breakpoint?.status === 'pending'; i++) {
+-        await delay(100);
+-      }
++      await guide.waitForResumeBreakpoint(access);
+       if (!access()) throw new Error('续讲请求已换代');
+       const plan = await this.arrival.resumePlan(guide, id);
+       if (!access() || !plan || !guide.beginResume(id, plan, trigger === 'tool' ? guide.lastQuestionId : undefined)) {
+@@ -132,7 +134,7 @@ class HeadlessTour {
  
    tick() {
      this.playback.tick();
@@ -2124,7 +2790,7 @@ index 6dd7202..081fd7c 100644
      const current = this.duplex.getState().current;
      if (this.arrival.greetingPlayback(current)) this.inject(this.guide, 'start');
      this.arrival.observe('observePlayback', current);
-@@ -163,7 +168,7 @@ class HeadlessTour {
+@@ -163,7 +165,7 @@ class HeadlessTour {
      this.qa.observeEvent(event);
      this.arrival.observe('observeResponse', event);
      this.duplex.handle(event);
@@ -2133,7 +2799,7 @@ index 6dd7202..081fd7c 100644
        const previousPhase = this.guide.phase;
        this.arrival.observe('audioStarted', event);
        if (previousPhase !== 'presenting' && this.guide.phase === 'presenting') {
-@@ -180,7 +185,7 @@ class HeadlessTour {
+@@ -180,7 +182,7 @@ class HeadlessTour {
        case 'local.robot_playback': {
          this.reports.set(message.response_id, message);
          if (message.event === 'failed' && this.duplex.getState().current?.responseId === message.response_id) {
@@ -2142,15 +2808,19 @@ index 6dd7202..081fd7c 100644
          }
          break;
        }
-@@ -189,6 +194,7 @@ class HeadlessTour {
+@@ -189,6 +191,11 @@ class HeadlessTour {
        case 'local.tour_departure_prompt': this.playback.next.apply(message); break;
        case 'local.tour_arrival_pending': this.playback.arrival.apply(message); break;
        case 'local.tour_arrival': this.acceptArrival(message); break;
-+      case 'local.fixed_narration': this.arrival.observeFixedNarration(message); break;
++      case 'local.fixed_narration':
++        if (this.arrival.observeFixedNarration(message) && message.resume_naturally === true) {
++          this.fixedNarration = false;
++        }
++        break;
        case 'local.tour_greeting_decision':
          if (this.arrival.greetingDecision(message)) this.inject(this.guide, 'start');
          break;
-@@ -202,6 +208,7 @@ class HeadlessTour {
+@@ -202,6 +209,7 @@ class HeadlessTour {
          if (ids) {
            this.duplex.retireResponses(ids);
            this.guide = null;
@@ -2158,7 +2828,7 @@ index 6dd7202..081fd7c 100644
            this.playback.arrival.retire();
            this.playback.next.reset(); this.playback.skip.reset(); this.playback.end.reset(); this.playback.travel.reset();
          }
-@@ -216,7 +223,7 @@ class HeadlessTour {
+@@ -216,7 +224,7 @@ class HeadlessTour {
          break;
        }
        case 'local.tool_result':
@@ -2167,7 +2837,7 @@ index 6dd7202..081fd7c 100644
          this.qa.begin(message, {phase: this.guide.phase, arrivalId: this.guide.arrivalId,
            questionId: this.guide.lastQuestionId, checkpoint: this.guide.checkpoint, sessionId: this.sessionId,
            enabled: this.guide.autoResumeAfterQa && !this.playback.skip.blocksAutomaticResume() &&
-@@ -295,6 +302,9 @@ if (require.main === module) {
+@@ -295,6 +303,9 @@ if (require.main === module) {
        if (event.type === 'local.tour_state') console.log(JSON.stringify({phase: event.state.phase,
          station: event.state.current_station?.name || event.state.target_station?.name,
          feedback: event.state.navigation_feedback?.event}));
@@ -2361,18 +3031,22 @@ index ea3e0e3..fceaad0 100644
              else:
                  assert any(item['reason'] == 'playback_pending' for name, item in decisions if name == 'tour_arrival_decision')
 diff --git a/tools/test_g1_headless_ros.py b/tools/test_g1_headless_ros.py
-index 76df16b..008af1b 100644
+index 76df16b..ef36417 100644
 --- a/tools/test_g1_headless_ros.py
 +++ b/tools/test_g1_headless_ros.py
-@@ -3,6 +3,7 @@
+@@ -1,8 +1,11 @@
+ """Cross-process software-audio acceptance over the real media and ROS 2 links."""
+ 
++from collections import deque
  from contextlib import contextmanager, ExitStack
  import base64
++import functools
  import json
 +import math
  import os
  from pathlib import Path
  import queue
-@@ -10,11 +11,14 @@ import shutil
+@@ -10,11 +13,14 @@ import shutil
  import subprocess
  import threading
  import time
@@ -2388,15 +3062,17 @@ index 76df16b..008af1b 100644
  import server
  
  
-@@ -27,6 +31,7 @@ class ReplayUpstream:
+@@ -27,6 +33,9 @@ class ReplayUpstream:
          self.sent_frames = 0
          self.input_marker = None
          self.marker_frames = 0
 +        self.spoken_texts = []
++        self.tool_results = {}
++        self.commits = 0
  
      def connect(self):
          pass
-@@ -46,6 +51,8 @@ class ReplayUpstream:
+@@ -46,21 +55,29 @@ class ReplayUpstream:
              self.put('session.created')
          elif kind == 'session.close':
              self.put('session.closed')
@@ -2405,7 +3081,16 @@ index 76df16b..008af1b 100644
          elif kind == 'input_audio_buffer.append':
              self.sent_frames += 1
              if message['audio'] == self.input_marker:
-@@ -56,11 +63,11 @@ class ReplayUpstream:
+                 self.marker_frames += 1
++        elif kind == 'input_audio_buffer.commit':
++            self.commits += 1
++        elif kind == 'conversation.item.create':
++            for item in message['items']:
++                if item.get('role') == 'tool':
++                    self.tool_results[item['call_id']] = json.loads(item['content'][0]['text'])
+ 
+     def close(self):
+         self.put('session.closed')
  
  
  @contextmanager
@@ -2420,7 +3105,7 @@ index 76df16b..008af1b 100644
      from g1_nav3d.duplex_media import SoftwareMediaClient
      from g1_nav3d.speech_frontend import SpeexFrontend
  
-@@ -71,6 +78,9 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+@@ -71,6 +88,9 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
              robot.spin(.075)
  
      with create_server(robot, 0, software_audio=software_audio) as http:
@@ -2430,7 +3115,7 @@ index 76df16b..008af1b 100644
          threading.Thread(target=http.serve_forever, daemon=True).start()
          ros_thread = threading.Thread(target=spin, daemon=True)
          ros_thread.start()
-@@ -84,14 +94,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
+@@ -84,14 +104,17 @@ def running_lab(tmp_path, monkeypatch, *, software_audio):
              with ExitStack() as stack:
                  if software_audio:
                      options = {'frontend': frontend}
@@ -2451,59 +3136,180 @@ index 76df16b..008af1b 100644
                  yield base, robot
          finally:
              for session in list(server.STATE.sessions.values()):
-@@ -137,6 +150,61 @@ def tool(ws, name, turn):
+@@ -137,6 +160,182 @@ def tool(ws, name, turn):
             items=[dict(name=name, call_id=turn, arguments='{}')])
  
  
-+def test_cached_narration_resumes_first_unfinished_sentence_then_advances(tmp_path, monkeypatch):
++@contextmanager
++def cached_resume_lab(monkeypatch, waypoints, cache, *, align):
++    from navigation_simulator import NavigationSimulator
++    from robot_navigation import route_from_snapshot
++    import streaming_alignment
++
++    source = Path(os.environ.get('DUPLEX_UNITREE_WORKTREE', ROOT.parent / 'unitree_g1_duplex_integration'))
++    monkeypatch.syspath_prepend(str(source / 'src/g1_nav3d'))
++    from g1_nav3d.duplex_media import SoftwareMediaClient
++    from g1_nav3d.duplex_native_audio import NativePcmDevice
++
++    class FixtureAlignment:
++        def __init__(self):
++            self.audio_seconds = {}
++
++        def update(self, session_id, run_id, text, audio, *, is_active):
++            assert is_active()
++            key = (session_id, run_id)
++            length = self.audio_seconds.get(key, 0) + len(base64.b64decode(audio)) / 48000
++            self.audio_seconds[key] = length
++            return dict(status='匹配中', audio_seconds=length, confirmed=[
++                dict(index=i, char=char, start=i * .1) for i, char in enumerate(text) if align and i * .1 < length])
++
++        def release(self, *_args, **_kwargs):
++            return True
++
++        def release_session(self, *_args):
++            pass
++
++    monkeypatch.setattr(server, 'AsyncWebSocketClient', ReplayUpstream)
++    monkeypatch.setattr(server, 'STATE', server.DemoState())
++    monkeypatch.setattr(streaming_alignment, 'ALIGNMENT', FixtureAlignment())
++    navigation = NavigationSimulator()
++    route = route_from_snapshot({'draft_revision': 'virtual-fixture', 'waypoints': [
++        {**waypoint, 'has_audio': bool(waypoint.get('audio'))} for waypoint in waypoints]})
++    handler = functools.partial(server.Handler, directory=str(ROOT / 'static'))
++    with server.QuietThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
++        http.robot_navigation = Mock()
++        http.robot_navigation.claim.return_value = route, navigation
++        http.robot_audio = RobotAudioHub(g1_live=True)
++        http.robot_token = 'local-software-fixture'
++        http.sentence_audio_cache = cache
++        thread = threading.Thread(target=http.serve_forever, daemon=True)
++        thread.start()
++        base = f'http://127.0.0.1:{http.server_port}'
++        media_url = base.replace('http:', 'ws:', 1) + '/api/robot/audio'
++        device = NativePcmDevice(Mock(dry_run=False), tail_ms=80)
++        ptt = deque()
++        with SoftwareMediaClient(media_url, http.robot_token, device=device, capture_ready=lambda: True,
++                read_ptt_events=lambda limit: [ptt.popleft() for _ in range(min(limit, len(ptt)))]):
++            wait_for(lambda: http.robot_audio.status()['ready'])
++            try:
++                yield base, navigation, device, ptt
++            finally:
++                for session in list(server.STATE.sessions.values()):
++                    session.close()
++                http.shutdown()
++                thread.join(2)
++
++
++@pytest.mark.parametrize('interrupted_sentence,align', [(1, True), (0, False)],
++                         ids=['update-aligned-breakpoint', 'first-sentence-and-unconfirmed-alignment'])
++def test_cached_narration_resumes_naturally_after_each_interruption_then_advances(
++        tmp_path, monkeypatch, interrupted_sentence, align):
 +    from sentence_audio import cache_name, profile
 +
 +    node = node_command()
-+    route_file = tmp_path / 'cached-station.yaml'
 +    source = yaml.safe_load(LAB_ROUTE.read_text(encoding='utf-8'))
 +    station = source['waypoints'][0]
 +    utterances = ('这是第一句。', '这句会被游客打断。', '这是最后一句。')
 +    station['narration'] = ''.join(utterances)
 +    second = source['waypoints'][1]
 +    second['narration'] = '这是第二站。'
-+    route_file.write_text(yaml.safe_dump(source, allow_unicode=True), encoding='utf-8')
 +    cache = tmp_path / 'sentence-cache'
 +    cache.mkdir()
-+    for text, seconds in zip(utterances, (.24, 1.5, .24)):
++    for index, text in enumerate(utterances):
++        seconds = 1.5 if index == interrupted_sentence else .24
 +        (cache / cache_name(text, profile({}))).write_bytes(b'\x12\0' * round(24000 * seconds))
 +    (cache / cache_name(second['narration'], profile({}))).write_bytes(b'\x12\0' * round(24000 * .24))
-+    with running_lab(tmp_path, monkeypatch, software_audio=True, g1_tail_ms=240,
-+                     route_file=route_file, sentence_cache=cache) as (base, robot):
++    heard = '\n'.join(utterances[:interrupted_sentence])
++    remaining = '\n'.join(utterances[interrupted_sentence:])
++    with cached_resume_lab(monkeypatch, source['waypoints'], cache, align=align) as (base, navigation, device, ptt):
 +        proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'],
 +                                cwd=ROOT, env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
 +                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
 +        try:
++            def played(response_id):
++                with device.condition:
++                    item = device.current
++                    return item and item['id'] == response_id and item['played'] >= 5120
++
++            def arrive():
++                wait_for(lambda: session.tour.state.snapshot().phase == 'travelling')
++                navigation_id = session.tour.request.navigation_id
++                wait_for(lambda: navigation.snapshot().navigation_id == navigation_id)
++                assert navigation.mark_arrived(navigation_id)
++
++            def ask(turn, *, model_tool=True):
++                commits = session.ws.commits
++                ptt.extend([('press', None), ('audio', b'\x11\0' * 320), ('release', None)])
++                wait_for(lambda: session.ws.commits == commits + 1)
++                if model_tool:
++                    tool(session.ws, 'answer_guide_question', turn)
++                    assert wait_for(lambda: session.ws.tool_results.get(turn))['ok']
++                else:
++                    session.ws.put('conversation.item.input_audio_transcription.started', item_id=turn)
++                    session.ws.put('conversation.item.input_audio_transcription.completed', item_id=turn,
++                                   text='三加四等于几？')
++                    wait_for(lambda: session.tour_question_id == turn)
++
++            def continue_after(turn, answer_id, resume_turn):
++                commits = session.ws.commits
++                reply(session.ws, answer_id, .24, question_id=turn)
++                pending = wait_for(lambda: session.guide_pending_resume)
++                assert answer_id in session.robot_audio.completed
++                assert session.tour.state.snapshot().phase == 'at_station'
++                wait_for(lambda: session.robot_audio.internal_id == (session.guide_arrival['id'], pending['id']))
++                wait_for(lambda: session.ws.commits == commits + 1)
++                tool(session.ws, 'resume_current', resume_turn)
++                result = wait_for(lambda: session.ws.tool_results.get(resume_turn))
++                assert result['ok']
++                return result
++
 +            session = wait_for(lambda: next(iter(server.STATE.sessions.values()), None))
 +            wait_for(lambda: session.tour_start_prompt)
 +            reply(session.ws, 'welcome')
++            arrive()
 +            item = wait_for(lambda: (session.guide_arrival or {}).get('cached_narration'))
-+            wait_for(lambda: item['index'] == 1)
-+            first_attempt = item['response_id']
-+            time.sleep(.25)
-+            tool(session.ws, 'answer_guide_question', 'visitor-question')
-+            wait_for(lambda: item['status'] == 'paused')
-+            assert item['index'] == 1 and item['response_id'] == first_attempt
-+            wait_for(lambda: session.guide_arrival['answer_gate'].answer)
-+            reply(session.ws, 'visitor-answer', .4, question_id='visitor-question')
-+            wait_for(lambda: item['status'] == 'playing' and item['response_id'] != first_attempt)
-+            assert item['index'] == 1 and 'visitor-answer' in session.robot_audio.completed
++            tools_at_station = {item['name']: item for item in session._configured_tools()}
++            assert 'pause_navigation' not in tools_at_station
++            assert '算术' in tools_at_station['answer_guide_question']['description']
++            first_attempt = wait_for(lambda: item['response_id'] if item['index'] == interrupted_sentence
++                                     and item['status'] == 'playing' else None)
++            wait_for(lambda: played(first_attempt))
++            ask('visitor-question', model_tool=not align)
++            assert session.guide_arrival['cached_breakpoint']['response_id'] == first_attempt
++            result = continue_after('visitor-question', 'visitor-answer', 'first-natural-turn')
++            assert result['heard_through'] == heard
++            assert result['remaining_text'] == remaining
++            assert '回顾刚才实际讲到的具体内容' in result['instruction']
++            assert '用自己的措辞' in result['instruction']
++            reply(session.ws, 'natural-one', 2.4, question_id='first-natural-turn', text='那我们接着了解这里的路线和设备。')
++            wait_for(lambda: played('natural-one'))
++            ask('followup-question')
++            result = continue_after('followup-question', 'followup-answer', 'second-natural-turn')
++            if align:
++                assert result['previous_text'] == '那我们接着了解这里的路线和设备。'
++                assert result['heard_through'] not in ('', heard, result['previous_text'])
++                assert result['precomposed_heard'] == heard
++            else:
++                assert result['heard_through'] == heard
++                assert result['remaining_text'] == remaining
++            assert 'natural-one' not in session.robot_audio.completed
++            assert len(navigation._requests) == 1
++            reply(session.ws, 'natural-two', .48, question_id='second-natural-turn')
++            wait_for(lambda: session.tour_progress.responses.get('natural-two', {}).get('done'))
++            assert 'natural-two' not in session.robot_audio.completed
++            assert session.tour.state.snapshot().phase == 'at_station'
++            arrive()
++            assert 'natural-two' in session.robot_audio.completed
 +            wait_for(lambda: session.tour.state.snapshot().phase == 'route_finished')
-+            assert item['index'] == 2 and item['status'] == 'completed'
-+            assert item['response_id'] in session.robot_audio.completed
 +            assert first_attempt not in session.robot_audio.completed
-+            assert session.robot_audio.internal_id is None
++            assert not session.robot_audio.internal
 +            assert not any(text.startswith('已经到达') for text in session.ws.spoken_texts)
 +            assert session.tour_departure_prompt is None
 +            assert len(session.tour_visit_history) == 1
 +            assert session.tour.state.snapshot().completed_station_ids == ('wp-0', 'wp-1')
 +            second_response = session.guide_arrival['cached_narration']['response_id']
 +            assert second_response in session.robot_audio.completed
-+            assert len(robot.missions) == 1
++            assert len(navigation._requests) == 2
 +        finally:
 +            if proc.poll() is None:
 +                proc.terminate()
@@ -2513,7 +3319,7 @@ index 76df16b..008af1b 100644
  def guide_station(session, index, base, *, interrupt=False):
      info = wait_for(lambda: session.guide_arrival if session.guide_arrival and
                      session.guide_arrival['material']['id'] == f'wp-{index}' else None)
-@@ -170,9 +238,10 @@ def guide_station(session, index, base, *, interrupt=False):
+@@ -170,9 +369,10 @@ def guide_station(session, index, base, *, interrupt=False):
      reply(ws, f'resumed-{index}', question_id=f'resume-{index}')
  
  
@@ -2526,7 +3332,7 @@ index 76df16b..008af1b 100644
          proc = subprocess.Popen([node, str(ROOT / 'tools/headless_tour.cjs'), base + '/?arrival=server&resume=server'], cwd=ROOT,
                                  env=dict(os.environ, DUPLEX_API_KEY='offline-fixture'),
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
-@@ -191,23 +260,27 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+@@ -191,23 +391,27 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
                  inject(clip_id, pcm)
  
              monkeypatch.setattr(session.robot_audio, 'inject', record_injection)
@@ -2561,7 +3367,7 @@ index 76df16b..008af1b 100644
              assert [s['id'] for s in session.tour.materials.values()] == ['wp-0', 'wp-1']
              tool(session.ws, 'request_end_tour', 'end')
              wait_for(lambda: session.tour.state.snapshot().phase == 'ended')
-@@ -228,3 +301,70 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
+@@ -228,3 +432,70 @@ def test_no_browser_two_ros_stations_use_media_clock_then_release(tmp_path, monk
              if proc.poll() is None:
                  proc.terminate()
                  proc.wait(timeout=8)
@@ -2753,7 +3559,7 @@ index 1cef8d3..b4e9c13 100644
          with self.lock:
              if self.closed or self.error:
 diff --git a/tour_progress.py b/tour_progress.py
-index 4ee1bd6..a055db9 100644
+index 4ee1bd6..451f5ba 100644
 --- a/tour_progress.py
 +++ b/tour_progress.py
 @@ -18,6 +18,14 @@ class TourProgress:
@@ -2765,7 +3571,7 @@ index 4ee1bd6..a055db9 100644
 +            raise ValueError('本站访问已失效。')
 +        self.latest = response_id
 +        self.pending = None
-+        self.responses[response_id] = dict(arrival_id=arrival_id, text_done=True, audio_done=True,
++        self.responses[response_id] = dict(arrival_id=arrival_id, cached=True, text_done=True, audio_done=True,
 +                                           had_audio=True, done=True, failed=False)
 +
      def observe(self, event):
