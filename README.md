@@ -26,7 +26,7 @@
 
 ### 本轮现场语音验收
 
-**G1 全程原地静止，只负责机身收音和播音。** 虚拟底盘按 PC2 原站序走完 13 个播报站，F2 播完后模拟驶向 `S前等待点`，停稳后静默结束导览。现场部署、通过标准和回退步骤见[机身语音现场验收操作清单](docs/g1-body-audio-acceptance.md)。
+**G1 全程原地静止，使用 RC003 收音和机身扬声器播音。** 虚拟底盘按 main 的最新现场站序走完 S 至 F2 的 13 个讲解站，F2 播完后结束导航路线。配置生成和通过标准见[机身语音现场验收操作清单](docs/g1-body-audio-acceptance.md)。
 
 ### 后续真机导航联调
 
@@ -47,11 +47,9 @@ ros2 launch g1_nav3d navigation_ui.launch.py \
 
 展厅现场启用前，按 PC2 归档核对 `nav3d-fixed.launch.py` 的覆盖配置、任务下发和原 `START` 预检入口。上面的通用启动命令用于两站联调。
 
-### 展厅 13 站与返程
+### 展厅 13 站
 
-将 PC2 归档中的 `waypoints-preview.yaml` 复制为 Duplex 任务，保留 S、A1 至 F2 的 13 个播报站和末尾的 `S前等待点`。各播报站沿用原文字讲稿，填在 `narration`。末点按原名称识别为导航终点。虚拟底盘的坐标由验收清单中的命令生成。
-
-收到 F2 当前讲解的完整播放回执后，程序使用既有导航桥自动驶往 `S前等待点`。返程和到点时无自动播报，收到当前返程航点的停稳和完成回执后结束导览。本轮用虚拟底盘的停稳状态对照 `tour_return_departure` 和 `tour_ended`，并复核 F2 插话打断后保持停留、续讲播完才返程。
+使用 main 的 `a383eea` 圆弧侧身走测现场包，取含讲稿的 `waypoints-preview.yaml` 作为输入。`tools/expo-guide/prepare-duplex-mission.py` 生成保留现场坐标和朝向的任务，以及同站序、同讲稿的虚拟任务。导览称呼沿用“小天”。现场坐标和讲稿保存在本地和 PC2。F2 为末站，最后一段讲解播完并收到机身回执后，导航进入路线完成状态。
 
 浏览器或机身收放音都使用新版主机补丁 `tools/duplex-host-body-audio.patch`。在干净的 Duplex `g1-integration` 基线 `5cdd6c4` 上应用，命令见验收清单第 2 步。
 

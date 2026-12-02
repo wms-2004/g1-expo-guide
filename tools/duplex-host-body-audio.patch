@@ -299,7 +299,7 @@ index a6e9ad8..9c6e490 100644
          run = parent
      return {'sourceRunId': None, 'fallback': True, 'anchor': None}
 diff --git a/robot_audio.py b/robot_audio.py
-index 461fb54..446e0f6 100644
+index 461fb54..5de522c 100644
 --- a/robot_audio.py
 +++ b/robot_audio.py
 @@ -1,8 +1,9 @@
@@ -313,7 +313,7 @@ index 461fb54..446e0f6 100644
  import threading
  import time
  from uuid import uuid4
-@@ -12,22 +13,41 @@ from audio_socket import SocketProtocolError
+@@ -12,22 +13,43 @@ from audio_socket import SocketProtocolError
  
  ROBOT_AUDIO_PATH = '/api/robot/audio'
  TEST_CLOCK = 'test_sample_clock'
@@ -321,6 +321,8 @@ index 461fb54..446e0f6 100644
 +G1_GUARDED_CLOCK = 'g1_sdk_guard'
 +CAPTURE_BATCH_LIMIT = 8
 +PCM_BYTES_PER_SECOND = 48000
++G1_PLAYBACK_AHEAD_SAMPLES = 2 * 16000
++G1_MAX_QUEUED_BYTES = 180 * PCM_BYTES_PER_SECOND * 4 // 3
  
  
  class RobotAudioHub:
@@ -360,7 +362,7 @@ index 461fb54..446e0f6 100644
              return self.media
  
      def release(self, media):
-@@ -48,25 +68,42 @@ class RobotAudioHub:
+@@ -48,25 +70,42 @@ class RobotAudioHub:
                  if frame is None:
                      return
                  if frame[0] != 1:
@@ -408,7 +410,7 @@ index 461fb54..446e0f6 100644
                  self.last_exchange = float('-inf')
                  media = self.media
              if media and media.link == link and media.session:
-@@ -74,24 +111,48 @@ class RobotAudioHub:
+@@ -74,24 +113,50 @@ class RobotAudioHub:
  
  
  class RobotAudio:
@@ -427,6 +429,8 @@ index 461fb54..446e0f6 100644
 +        self.completed = {}
 +        self.output_done = False
 +        self.output_bytes = 0
++        self.output_sent_bytes = 0
++        self.output_played_samples = 0
          self.out_sequence = 0
 +        self.local_response = None
 +        self.local_feed = None
@@ -459,7 +463,7 @@ index 461fb54..446e0f6 100644
  
      def close(self):
          self.hub.release(self)
-@@ -99,6 +160,9 @@ class RobotAudio:
+@@ -99,6 +164,9 @@ class RobotAudio:
              self.commands.clear()
              self.queued_bytes = 0
              self.current = None
@@ -469,7 +473,14 @@ index 461fb54..446e0f6 100644
              self.internal = b''
              self.internal_id = None
  
-@@ -124,33 +188,75 @@ class RobotAudio:
+@@ -119,63 +187,188 @@ class RobotAudio:
+ 
+     def _queue(self, kind, response, **fields):
+         data = fields.get('audio', '')
+-        if self.queued_bytes + len(data) > 1_536_000:
++        limit = G1_MAX_QUEUED_BYTES if self.hub.g1_live else 1_536_000
++        if self.queued_bytes + len(data) > limit:
+             raise ValueError('软件音频缓冲已满。')
          self.commands.append(dict(kind=kind, response_id=response, **fields))
          self.queued_bytes += len(data)
  
@@ -485,6 +496,7 @@ index 461fb54..446e0f6 100644
 +    def _start_output(self, response):
 +        self.current, self.out_sequence = response, 0
 +        self.output_done, self.output_bytes = False, 0
++        self.output_sent_bytes = self.output_played_samples = 0
 +        self.response_ids.add(response)
 +        self._queue('start', response)
 +
@@ -536,14 +548,12 @@ index 461fb54..446e0f6 100644
                  if response in self.response_ids:
                      return
 -                if self.current:
-+                if self.local_response:
-+                    self._stop_current()
-+                elif self.current:
-                     self._queue('stop', self.current)
+-                    self._queue('stop', self.current)
 -                self.current, self.out_sequence = response, 0
 -                self.response_ids.add(response)
 -                self._queue('start', response)
 -            elif self.current and response in (None, self.current):
++                self._stop_current()
 +                self._start_output(response)
 +            elif self.current and not self.local_response and response in (None, self.current):
                  if kind == 'response.output_audio.delta':
@@ -560,16 +570,28 @@ index 461fb54..446e0f6 100644
 +                    self.output_done = True
                      self._queue('finish', self.current)
                  elif kind in ('response.canceled', 'error'):
-                     self._queue('stop', self.current)
-@@ -158,6 +264,7 @@ class RobotAudio:
+-                    self._queue('stop', self.current)
+-                    self.current = None
++                    self._stop_current()
  
      def take(self):
          with self.lock:
 +            self._fill_local_feed()
              commands, size = [], 0
              while self.commands and size < 48000:
-                 command = self.commands.popleft()
-@@ -166,16 +273,93 @@ class RobotAudio:
+-                command = self.commands.popleft()
+-                size += len(command.get('audio', ''))
+-                commands.append(command)
++                command = self.commands[0]
++                audio = command.get('audio', '')
++                if self.hub.g1_live and audio:
++                    sent = self.output_sent_bytes + len(audio.rstrip('=')) * 3 // 4
++                    # The receiver consumes 16 kHz PCM after resampling the 24 kHz stream.
++                    if (sent + 2) // 3 - self.output_played_samples > G1_PLAYBACK_AHEAD_SAMPLES:
++                        break
++                    self.output_sent_bytes = sent
++                size += len(audio)
++                commands.append(self.commands.popleft())
              self.queued_bytes -= size
              return commands
  
@@ -670,7 +692,7 @@ index 461fb54..446e0f6 100644
                  self.capture_sequence, self.capture_time_ns = seq, timestamp
                  self.capture_at = time.monotonic()
                  with self.lock:
-@@ -190,15 +374,34 @@ class RobotAudio:
+@@ -190,15 +383,39 @@ class RobotAudio:
              self.report(report)
  
      def report(self, report):
@@ -697,6 +719,9 @@ index 461fb54..446e0f6 100644
 +        with self.lock:
 +            if response not in self.response_ids or response in self.terminal:
 +                return
++            if response == self.current and kind in ('started', 'playing'):
++                sent_samples = (self.output_sent_bytes + 2) // 3
++                self.output_played_samples = max(self.output_played_samples, min(played, sent_samples))
 +            if kind == completion:
 +                if response != self.current or not self.output_done:
 +                    return
@@ -706,6 +731,8 @@ index 461fb54..446e0f6 100644
 +                    self.completed[response] = played / 16000
 +            if kind in ('interrupted', 'failed', completion):
 +                self.terminal.add(response)
++            if kind in ('interrupted', 'failed') and response == self.current:
++                self._stop_current()
 +        payload = dict(session_id=self.session.id,
              response_id=response, event=kind, played_samples=played, queued_samples=queued,
 -            sample_rate=16000, clock_source=TEST_CLOCK))
@@ -2359,10 +2386,10 @@ index c4b6be5..d47d769 100644
                      self.assertEqual(s.confirm_tour_arrival_playback(data),info)
 diff --git a/test_robot_audio.py b/test_robot_audio.py
 new file mode 100644
-index 0000000..fea1dcc
+index 0000000..ba1056a
 --- /dev/null
 +++ b/test_robot_audio.py
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,161 @@
 +import base64
 +import time
 +from unittest.mock import Mock, call
@@ -2370,13 +2397,53 @@ index 0000000..fea1dcc
 +import pytest
 +
 +from audio_socket import SocketProtocolError
-+from robot_audio import CAPTURE_BATCH_LIMIT, G1_ESTIMATE_CLOCK, G1_GUARDED_CLOCK, RobotAudio, RobotAudioHub, TEST_CLOCK
++from robot_audio import (CAPTURE_BATCH_LIMIT, G1_ESTIMATE_CLOCK, G1_GUARDED_CLOCK, G1_PLAYBACK_AHEAD_SAMPLES,
++                         RobotAudio, RobotAudioHub, TEST_CLOCK)
 +
 +
 +def play(media, response):
 +    for kind, fields in [('started', {}), ('delta', {'audio': base64.b64encode(bytes(960)).decode()}),
 +                         ('done', {})]:
 +        media.observe(dict(type=f'response.output_audio.{kind}', response_id=response, **fields))
++
++
++def test_long_cloud_audio_is_released_as_the_sdk_plays_it():
++    media = RobotAudio(RobotAudioHub(g1_live=True), 'link', G1_GUARDED_CLOCK)
++    media.session = Mock(id='tour')
++    pcm = bytes(36 * 48_000)
++    media.observe(dict(type='response.output_audio.started', response_id='resume'))
++    media.observe(dict(type='response.output_audio.delta', response_id='resume', audio=base64.b64encode(pcm).decode()))
++    media.observe(dict(type='response.output_audio.done', response_id='resume'))
++
++    sent, played = 0, 0
++    commands = []
++    for _ in range(100):
++        batch = media.take()
++        commands.extend(batch)
++        sent += sum(len(base64.b64decode(command['audio'])) // 3 for command in batch if command['kind'] == 'chunk')
++        assert sent - played <= G1_PLAYBACK_AHEAD_SAMPLES
++        if batch and batch[-1]['kind'] == 'finish':
++            break
++        played = min(sent, played + 8000)
++        media.report(dict(event='playing', response_id='resume', clock_source=G1_GUARDED_CLOCK,
++                          played_samples=played, queued_samples=sent))
++    assert commands[0]['kind'] == 'start' and commands[-1]['kind'] == 'finish'
++    assert b''.join(base64.b64decode(command['audio']) for command in commands[1:-1]) == pcm
++
++
++def test_interruption_discards_audio_held_for_the_current_sdk_response():
++    media = RobotAudio(RobotAudioHub(g1_live=True), 'link', G1_GUARDED_CLOCK)
++    media.session = Mock(id='tour')
++    media.observe(dict(type='response.output_audio.started', response_id='resume'))
++    media.observe(dict(type='response.output_audio.delta', response_id='resume',
++                       audio=base64.b64encode(bytes(480_000)).decode()))
++    media.take()
++    assert media.queued_bytes > 0
++    media.observe(dict(type='conversation.item.input_audio_transcription.started'))
++    play(media, 'answer')
++    assert [(command['kind'], command['response_id']) for command in media.take()] == [
++        ('stop', 'resume'), ('start', 'answer'), ('chunk', 'answer'), ('finish', 'answer')]
++    assert media.queued_bytes == 0
 +
 +
 +@pytest.mark.parametrize('clock,event,can_release', [

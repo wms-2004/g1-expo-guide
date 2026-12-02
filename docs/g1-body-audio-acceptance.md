@@ -52,56 +52,20 @@ git -C "$DUPLEX" diff --check
 
 **回退**　缺少提交时先核对远端分支和访问权限。补丁检查失败时换一个新的 `5cdd6c4` 检出，使用同一次 Expo 检出的补丁。原工作区继续作为回退入口。
 
-## 3. 复制原路线和讲稿并生成虚拟任务
+## 3. 导入 main 现场站点并生成虚拟任务
 
-**操作**　在 PC2 复制现场归档的 `waypoints-preview.yaml`，将副本传到 ROS 2 台架的 `$CHECK/expo-original.yaml`。按顺序核对 S、A1、A2、B1、B2、C1、C2、D1、D2、E1、E2、F1、F2，末尾是 `S前等待点`。若某播报站原来只挂了 WAV，把对应的原文字讲稿填进副本的 `narration`。
-
-```bash
-ARCHIVE="$HOME/g1-humble-20261117-d4911f/nav_ws/diagnostics/guide-expo-20261122-broadcast050-fixed-s"
-cp "$ARCHIVE/waypoints-preview.yaml" "$CHECK/expo-original.yaml"
-```
-
-在台架建立 Python 环境并生成模拟任务。脚本检查站序和文字讲稿，使用已在软件台架验过的虚拟坐标。保留整份 PC2 原路线用于现场归档。
+**操作**　将 `ARCHIVE` 设为 main `a383eea` 对应的 2026-12-02 含讲稿现场包目录。生成现场副本和静止验收用的虚拟任务。现场副本保留坐标、朝向、净空设置和路径参考。虚拟任务使用软件台架坐标，共用现场站序和讲稿。真实场地数据保存在本地和 PC2。
 
 ```bash
 python3 -m venv --system-site-packages "$CHECK/lab-venv"
 "$CHECK/lab-venv/bin/python" -m pip install websockets==16.0 pytest PyYAML
-"$CHECK/lab-venv/bin/python" - "$CHECK/expo-original.yaml" "$CHECK/expo-virtual.yaml" <<'PY'
-from pathlib import Path
-import sys
-import yaml
-
-source, target = map(Path, sys.argv[1:])
-task = yaml.safe_load(source.read_text(encoding="utf-8"))
-rows = task.get("waypoints") if isinstance(task, dict) else None
-expected = ["S"] + [f"{letter}{number}" for letter in "ABCDEF" for number in (1, 2)] + ["S前等待点"]
-if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-    raise SystemExit("任务 YAML 缺少有效的 waypoints 列表")
-
-names = [str(row.get("name") or "").split(maxsplit=1) for row in rows]
-if [part[0] if part else "" for part in names] != expected:
-    raise SystemExit("站序应为 S、A1、A2 至 F1、F2，最后一项为 S前等待点")
-missing = [code for code, row in zip(expected[:-1], rows[:-1])
-           if not isinstance(row.get("narration"), str) or not row["narration"].strip()]
-if missing:
-    raise SystemExit("请先补齐文字 narration：" + "、".join(missing))
-
-virtual = [
-    dict(name=row["name"], narration=row["narration"],
-         position=[round(2.05 + 0.65 * index, 2), 3.05, 0.0], orientation=None)
-    for index, row in enumerate(rows[:-1])
-]
-virtual.append(dict(name=rows[-1]["name"], position=[2.05, 3.85, 0.0], orientation=None))
-target.write_text(yaml.safe_dump(dict(frame_id="map", waypoints=virtual),
-                                 allow_unicode=True, sort_keys=False), encoding="utf-8")
-print("13 个播报站 + 返程等待点，已生成虚拟任务")
-print(" → ".join(expected))
-PY
+"$CHECK/lab-venv/bin/python" "$EXPO/tools/expo-guide/prepare-duplex-mission.py" \
+  "$ARCHIVE/waypoints-preview.yaml" "$CHECK/expo-original.yaml" "$CHECK/expo-virtual.yaml"
 ```
 
-**通过**　脚本打印 13 个播报站及一个返程等待点，`F2` 后只有 `S前等待点`。虚拟任务含原站名和原讲稿。
+**通过**　脚本打印 S、A1、A2、B1、B2、C1、C2、D1、D2、E1、E2、F1、F2 共 13 个讲解站，末站为 F2。每站都有 `narration`，S 站自称“小天”。
 
-**回退**　脚本报缺讲稿或站序错误时，从原归档重新复制，按站号核对后修正副本。旧固定播报的 WAV 和路线留在原工作区，供原流程使用。
+**回退**　脚本报缺讲稿或站序错误时，核对是否选用了含完整讲稿的同版现场包。旧固定播报的 WAV 和路线留在原工作区，供原流程使用。
 
 ## 4. 分别构建台架和 PC2 部署包
 
@@ -244,19 +208,19 @@ node tools/headless_tour.cjs 'http://127.0.0.1:18765/?arrival=server&resume=serv
 | 等欢迎语播完 | 取得欢迎语播放完成回执后，终端才显示虚拟底盘自动前往 S |
 | 按顺序听 S 到 F2 的讲解 | 每站到站后直接播放本站的预合成讲稿，机身每站开讲一次 |
 | 在 A1 至 F1 任意一站核对站间放行 | 末句收到完整播放回执后直接进入下一站的 `travelling`，全程无站间提示音 |
-| 在 F2 讲解中插话提问，听答完后的续讲 | 出现 `interrupted` 时虚拟底盘留在 F2。已登记的答复播完后，Duplex 从已确认的断点自然续讲。收到本轮续讲的 `tail_elapsed` 后才返程 |
-| 等虚拟底盘驶向 `S前等待点` | 日志先显示返程 `travelling`，然后到点并进入 `ended`，整段没有自动报站、开讲或收尾播报 |
-| 导览结束后查看主机状态 | `active=false`、`owned=false`，G1 全程原地站稳 |
+| 在 F2 讲解中插话提问，听答完后的续讲 | 出现 `interrupted` 时虚拟底盘留在 F2。已登记的答复播完后，Duplex 从已确认的断点自然续讲 |
+| 等 F2 播完 | 收到末次讲解的 `tail_elapsed` 后进入 `route_finished`，终点为 F2 |
+| 关闭会话后查看主机状态 | `active=false`、`owned=false`，G1 全程原地站稳 |
 
-**通过**　记录 13 个播报站与 1 个返程航点的顺序。主机启动终端打印的 `diagnostics/breakpoint/` 日志中核对 `transport_tour_return_departure` 和 `transport_tour_ended`，末条的 `ending_scope=return`。本轮登记为「机身语音与虚拟导航验收」。
+**通过**　记录 13 站的顺序。在主机的 `diagnostics/breakpoint/` 日志中核对 F2 的 `transport_tour_completed` 和 `transport_tour_route_finished`。本轮登记为「机身语音与虚拟导航验收」。
 
-**回退**　播报漏字、提前放行、重复开讲或返程终点出声时，先结束无界面会话并停止虚拟导航，保留 PC2 音频与主机日志。核对回复 ID、尾延迟与站点状态后新开会话复测。F2 讲解完成时若刚好出现新一轮交互，检查 `transport_tour_return_held`，让测试人员在末段保持安静再复验自动返程。
+**回退**　播报漏字、提前放行或重复开讲时，先结束无界面会话并停止虚拟导航，保留 PC2 音频与主机日志。核对回复 ID、尾延迟与站点状态后新开会话复测。
 
 ## 8. 关闭联调与交接记录
 
-**操作**　依次用 Ctrl+C 结束无界面客户端、PC2 音频进程和台架，再停止本轮 Duplex 主机服务。停止主机前确认导航 `active=false`，异常时直接关闭台架并核对 G1 仍静止。记录实际提交号、使用的路线副本、尾延迟、F2 中断及返程日志的时点。
+**操作**　依次用 Ctrl+C 结束无界面客户端、PC2 音频进程和台架，再停止本轮 Duplex 主机服务。停止主机前确认导航 `active=false`，异常时直接关闭台架并核对 G1 仍静止。记录实际提交号、使用的路线副本、尾延迟、F2 中断及路线完成的时点。
 
-**通过**　本轮进程退出，机身静止。交接记录中包含 13 站验收结果和返程结束结果。
+**通过**　本轮进程退出，机身静止。交接记录中包含 13 站验收结果和 F2 路线完成回执。
 
 **回退**　若继续做软件问题定位，先关闭无界面会话释放导航控制权，在 Duplex 主机用 `http://127.0.0.1:18765/?tour=1&nav=ros2&arrival=server&resume=server` 配合同一虚拟路线测试浏览器收放音。需要回到原展厅时，从原工作区和原任务恢复固定播报入口，并按现场流程处理。
 
