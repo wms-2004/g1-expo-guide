@@ -10,7 +10,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, LaunchConfigurationNotEquals
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -43,6 +43,9 @@ def generate_launch_description():
                               description='起 RViz 地图编辑节点(Publish Point 划禁行/挖空)'),
         DeclareLaunchArgument('waypoint_panel', default_value=LaunchConfiguration('rviz')),
         DeclareLaunchArgument('audio_dry_run', default_value='true'),
+        DeclareLaunchArgument('audio_enabled', default_value='true'),
+        DeclareLaunchArgument('camera_cloud_topic', default_value=''),
+        DeclareLaunchArgument('camera_cloud_file', default_value=''),
         DeclareLaunchArgument('network_interface', default_value='eth0'),
         DeclareLaunchArgument('mission_file', default_value=os.path.expanduser('~/nav_ws/missions/waypoints.yaml'),
                               description='任务约束 YAML(必经点 waypoints + 禁行区 blocked_zones)'),
@@ -69,13 +72,23 @@ def generate_launch_description():
              condition=IfCondition(LaunchConfiguration('waypoint_panel')), output='screen'),
         Node(package='g1_velocity_bridge', executable='nav_waypoint_audio', name='nav_waypoint_audio',
              parameters=[{'dry_run': ParameterValue(LaunchConfiguration('audio_dry_run'), value_type=bool),
-                          'network_interface': LaunchConfiguration('network_interface')}], output='screen'),
+                          'network_interface': LaunchConfiguration('network_interface')}],
+             condition=IfCondition(LaunchConfiguration('audio_enabled')), output='screen'),
         Node(package='g1_nav3d', executable='nav3d_asr', name='nav3d_asr',
              parameters=[{'config_file': LaunchConfiguration('config_file'),
-                          'capture_enabled': ParameterValue(PythonExpression(["'", LaunchConfiguration('audio_dry_run'), "' != 'true'"]), value_type=bool)}], output='screen'),
+                          'capture_enabled': ParameterValue(PythonExpression(["'", LaunchConfiguration('audio_dry_run'), "' != 'true'"]), value_type=bool)}],
+             condition=IfCondition(LaunchConfiguration('audio_enabled')), output='screen'),
         Node(package='g1_nav3d', executable='nav3d_tour', name='nav3d_tour',
              parameters=[{'config_file': LaunchConfiguration('config_file'),
-                          'use_sim_time': LaunchConfiguration('use_sim_time')}], output='screen'),
+                          'use_sim_time': LaunchConfiguration('use_sim_time')}],
+             condition=IfCondition(LaunchConfiguration('audio_enabled')), output='screen'),
+        Node(package='g1_nav3d', executable='nav3d_depth_obstacles', name='nav3d_depth_obstacles',
+             parameters=[{'map_file': LaunchConfiguration('map'),
+                          'camera_cloud_topic': LaunchConfiguration('camera_cloud_topic'),
+                          'camera_cloud_file': ParameterValue(LaunchConfiguration('camera_cloud_file'), value_type=str),
+                          'use_sim_time': LaunchConfiguration('use_sim_time')}],
+             condition=LaunchConfigurationNotEquals('camera_cloud_topic', ''),
+             output='screen'),
         Node(package='g1_nav3d', executable='nav3d_controller', name='nav3d_controller',
              parameters=[{'config_file': LaunchConfiguration('config_file'),
                           'map_file': LaunchConfiguration('map'),

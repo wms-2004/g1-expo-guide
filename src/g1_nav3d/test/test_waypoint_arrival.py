@@ -238,6 +238,29 @@ def test_oriented_goal_arrival_profile_only_applies_to_its_goal():
     assert f.command(position, 0., np.zeros(3), 1).state == 'braking_goal'
 
 
+def test_oriented_goal_arrival_profile_can_tighten_yaw_at_one_station():
+    def at_goal(goal, mode):
+        f = follower(goal, yaw=0., mode=mode)
+        f.c.update(oriented_goal_arrival_profiles=[
+            {'position_xy': [2., 0.], 'yaw_tolerance': math.radians(22.)}])
+        f.command([*goal[:2], 1.3], math.radians(30.), np.zeros(3), 0.)
+        return f.command([*goal[:2], 1.3], math.radians(30.), np.zeros(3), .4).state
+
+    assert at_goal((2., 0., 0.), 'align') == 'aligning_goal_yaw'
+    assert at_goal((2., .1, 0.), 'align') == 'settling_goal_yaw'
+    assert at_goal((2., 0., 0.), 'stop') == 'goal_reached'
+
+
+def test_position_only_waypoint_uses_station_tolerance_without_turning():
+    f = follower(mode='stop')
+    f.c.update(goal_tolerance=.60, oriented_goal_arrival_profiles=[
+        {'position_xy': [2., 0.], 'goal_tolerance': .28, 'yaw_tolerance': math.radians(16.),
+         'apply_in_stop_mode': True}])
+    velocity = np.zeros(3)
+    assert f.command([1.65, 0., 1.3], .45, velocity, 0.).state == 'following'
+    assert f.command([1.75, 0., 1.3], .45, velocity, 1.).state == 'goal_reached'
+
+
 def test_strict_turn_position_rechecks_after_braking_and_rejects_unsafe_snap():
     f = follower(yaw=0.)
     f.c.update(goal_tolerance=.50, terminal_alignment_position_margin=.25,
@@ -311,3 +334,29 @@ def test_closed_loop_reaches_three_oriented_waypoints():
         assert np.linalg.norm(position[:2]-np.array(goal[:2])) <= f.c['goal_tolerance']
         assert abs(math.atan2(math.sin(yaw-angle), math.cos(yaw-angle))) <= f.c['yaw_tolerance']
     assert states.count('goal_reached') == 3
+
+
+@pytest.mark.parametrize('distance,settled_error,state', [
+    (.03, 29., 'goal_reached'),
+    (.24, 23., 'terminal_drift'),
+    (.03, 35., 'terminal_turn_unresponsive'),
+])
+def test_rolling_corner_holds_after_one_bounded_alignment(distance, settled_error, state):
+    f = follower((1., 0., 0.))
+    f.goal_yaw = 0.
+    f.set_path([[0., 0., 0.], [1., 0., 0.]])
+    f.c['oriented_goal_arrival_profiles'] = [dict(
+        position_xy=[1., 0.], yaw_tolerance=math.radians(32.),
+        terminal_yaw_stop_tolerance=math.radians(24.),
+        terminal_alignment_position_margin=.16, terminal_turn_position_limit=.23,
+        terminal_lookahead=.40, arrival_max_linear=.20,
+    )]
+    start = [1., 0., 0.]
+    velocity = np.zeros(3)
+    assert f.command(start, 1.3, velocity, 0., stationary=True).state == 'braking_goal'
+    assert f.command(start, 1.3, velocity, .4, stationary=True).state == 'aligning_goal_yaw'
+    if distance < .23:
+        cmd = f.command(start, math.radians(23.), velocity, 1., stationary=True)
+        assert cmd.state == 'settling_goal_yaw'
+    cmd = f.command([1.+distance, 0., 0.], math.radians(settled_error), velocity, 1.4, stationary=True)
+    assert (cmd.state, cmd.linear, cmd.angular) == (state, 0., 0.)

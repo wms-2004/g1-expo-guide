@@ -20,6 +20,7 @@ from std_msgs.msg import Bool, Empty, String
 from tf2_ros import Buffer, TransformListener
 
 from .params import load_config
+from .exhibit_geometry import board_clearance
 from .path_tracking import Command, PathFollower, Route
 from .obstacle_guard import braking_cap, swept_distances
 from .heading_alignment import HeadingAlignment, mission_yaws
@@ -60,6 +61,9 @@ class Controller3D(Node):
         self.cfg = load_config(filename)
         self.tour_gate = TourGate(bool(self.cfg.get('tour', {}).get('enabled', False)))
         self.c, self.tp = self.cfg['controller'], self.cfg['topics']
+        self._surveyed_boards = [
+            (np.asarray(board['endpoints'], dtype=float)[:, :2], board.get('base_projection_m', .25))
+            for board in self.c.get('board_footprints', ())]
         self.waypoint_dwell_seconds = float(self.cfg.get('mission', {}).get('waypoint_dwell_seconds', 5.))
         if not np.isfinite(self.waypoint_dwell_seconds) or self.waypoint_dwell_seconds < 0:
             raise ValueError('waypoint_dwell_seconds must be finite and nonnegative')
@@ -94,6 +98,8 @@ class Controller3D(Node):
         self._velocity = None
         self.obstacles = np.empty((0, 3))
         self.obstacles_frame = ''
+        self._depth_obstacles = np.empty((0, 3))
+        self._depth_stamp = -float('inf')
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         latch = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
@@ -115,6 +121,9 @@ class Controller3D(Node):
         self.create_subscription(Odometry, '/nav/odom', self.on_velocity, sensor)
         self.create_subscription(Twist, '/nav/cmd_vel_smoothed', self.on_smoothed_motion, sensor)
         self.create_subscription(PointCloud2, '/nav/obstacles', self.on_obstacles, sensor)
+        if self.tp.get('depth_obstacle_topic'):
+            self.create_subscription(PointCloud2, self.tp['depth_obstacle_topic'],
+                                     self.on_depth_obstacles, sensor)
         self.create_subscription(Bool, '/nav/healthy', self.on_navigation_health, sensor)
         self.create_subscription(String, '/nav/bridge_status', self.on_bridge, latch)
         self.create_timer(.05, self.tick)
@@ -316,6 +325,29 @@ class Controller3D(Node):
         self.obstacles_frame = msg.header.frame_id
         self._obstacle_time = time.monotonic()
 
+    def on_depth_obstacles(self, msg):
+        if msg.header.frame_id != self.tp['map_frame']:
+            return
+        try:
+            points = point_cloud2.read_points_numpy(
+                msg, field_names=('x', 'y', 'z'), skip_nans=True).reshape(-1, 3)
+        except (ValueError, TypeError, AssertionError):
+            return
+        self._depth_obstacles = points
+        self._depth_stamp = _token(msg.header.stamp) * 1e-9
+
+    def _fresh_depth_in_base(self):
+        stamp = getattr(self, '_depth_stamp', -float('inf'))
+        if not np.isfinite(stamp) or not -.05 <= self.get_clock().now().nanoseconds * 1e-9 - stamp <= .65:
+            return np.empty((0, 3))
+        try:
+            tr = self.tf_buffer.lookup_transform(
+                self.tp['base_frame'], self.tp['map_frame'], rclpy.time.Time()).transform
+            q, t = tr.rotation, tr.translation
+            return Rotation.from_quat([q.x, q.y, q.z, q.w]).apply(self._depth_obstacles) + [t.x, t.y, t.z]
+        except Exception:
+            return np.empty((0, 3))
+
     def on_cancel(self, msg):
         self._request_epoch = max(getattr(self, '_request_epoch', 0), self.get_clock().now().nanoseconds) if hasattr(self, 'get_clock') else getattr(self, '_request_epoch', 0)
         self._has_received_request = True
@@ -399,15 +431,23 @@ class Controller3D(Node):
             except Exception:
                 return True, 0., 'obstacle_transform_unavailable'
         immediate &= front
-        if front.any() and now-self._replan_time > 1.:
+        depth = self._fresh_depth_in_base() if self.tp.get('depth_obstacle_topic') else np.empty((0, 3))
+        depth_immediate = ((depth[:, 0] > .05) & (depth[:, 0] <= self.c['emergency_zone'])
+                           & (np.abs(depth[:, 1]) < self.c['guard_half_width'])).any()
+        depth_distance = float('inf')
+        if motion is not None and len(depth):
+            depth_distance = float(swept_distances(depth[:, :2], *motion, self.c['slow_zone'],
+                                                  self.c['guard_half_width']).min())
+        if (front.any() or depth_immediate or np.isfinite(depth_distance)) and now-self._replan_time > 1.:
             self._replan_req.publish(Bool(data=True))
             self._replan_time = now
-        if immediate.any():
+        if immediate.any() or depth_immediate:
             self._blocked_until = now+self.c['resume_hold']
             return True, 0., 'blocked_obstacle'
         if now < self._blocked_until:
             return True, 0., 'obstacle_resume_hold'
         distance = float(travel[front].min()) if front.any() else float('inf')
+        distance = min(distance, depth_distance)
         if distance <= 0.:
             self._blocked_until = now+self.c['resume_hold']
             return True, 0., 'blocked_obstacle'
@@ -542,6 +582,11 @@ class Controller3D(Node):
         if blocked:
             return self.stop(reason)
         position, yaw = got
+        if self.c.get('enforce_rail_clearance', False) and min(
+                self.follower.rail_surplus(position, self.c.get('enforced_rail_indices')),
+                board_clearance(position[:2], self._surveyed_boards, self.c['guard_half_width'])) < 0.:
+            self.follower.phase, self.follower.fault_state = 'fault', 'board_clearance_violation'
+            return self.stop('board_clearance_violation')
         end_distance = None
         command = None
         if self._mission_points is not None:

@@ -28,6 +28,7 @@ setup(
         'nav3d_waypoint_panel = g1_nav3d.waypoint_panel:main',
         'nav3d_planner = g1_nav3d.planner_node:main',
         'nav3d_controller = g1_nav3d.controller_node:main',
+        'nav3d_depth_obstacles = g1_nav3d.depth_obstacles:main',
         'nav3d_tour = g1_nav3d.tour_node:main',
         'nav3d_asr = g1_nav3d.asr_node:main',
         'nav3d_map_edit = g1_nav3d.map_edit_node:main',

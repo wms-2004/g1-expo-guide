@@ -44,6 +44,28 @@ def route_hits(route, vmap, blocked, horizon):
     return ss[hit]
 
 
+def low_obstacle_mask(vmap, points, radius):
+    """Project measured low obstacles onto supported foot cells."""
+    shape = np.asarray(vmap.shape)
+    cells = np.unique(vmap.world_to_idx(points)[:, :2], axis=0)
+    cells = cells[((cells >= 0) & (cells < shape[:2])).all(axis=1)]
+    result = np.zeros(vmap.shape, dtype=bool)
+    r = int(np.ceil(radius / vmap.res))
+    for dx in range(-r, r + 1):
+        for dy in range(-r, r + 1):
+            if dx*dx + dy*dy > r*r:
+                continue
+            xy = cells + [dx, dy]
+            xy = xy[((xy >= 0) & (xy < shape[:2])).all(axis=1)]
+            z = vmap.ground_height[tuple(xy.T)]
+            valid = np.isfinite(z)
+            z_idx = np.floor((z[valid] - vmap.origin[2]) / vmap.res).astype(int)
+            idx = np.column_stack((xy[valid], z_idx))
+            idx = idx[(idx[:, 2] >= 0) & (idx[:, 2] < shape[2])]
+            result[tuple(idx.T)] = True
+    return result
+
+
 def repair_route(route, vmap, pose, blocked, free, robot, cost, config):
     """Join the original route beyond the blockage; never return a partial goal."""
     horizon = float(config['local_horizon'])
