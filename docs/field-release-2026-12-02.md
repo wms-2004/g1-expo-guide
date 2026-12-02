@@ -39,4 +39,4 @@ G1_RC003_ADDRESS="$RC003_ADDRESS" bash tools/expo-guide/corner-walk/start-closer
 
 现场结果由 `trial-result.json` 的 13 站完成记录和停车回执、`duplex-events.jsonl` 的机身播放回执、`duplex-media.log` 的 SDK 状态共同确认。
 
-12 月 2 日在禁用外部网络的 PC2 Humble 容器完成 43 项离线测试。模拟到站和机身播放回执验证了 S 至 F2 逐站开讲、61 段讲稿播完才放行、F2 结束会话，以及 C2 播放失败后留在本站。合并版的实机走测待现场确认。
+12 月 2 日在禁用外部网络的 PC2 Humble 容器完成 43 项离线测试。模拟到站和机身播放回执验证了 S 至 F2 逐站开讲、61 段讲稿播完才放行、F2 结束会话，以及 C2 播放失败后留在本站。合并版的实机走测和 F1 地图修补见 [12 月 2 日开发调试日志](dev-debug-2026-12-02.md)。
