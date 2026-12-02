@@ -42,16 +42,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, help='main 的 waypoints-preview.yaml')
     parser.add_argument('field_output', type=Path, help='保留实测坐标的 Duplex 任务')
-    parser.add_argument('virtual_output', type=Path, help='使用台架坐标的静止联调任务')
+    parser.add_argument('virtual_output', type=Path, nargs='?', help='使用台架坐标的静止联调任务')
     args = parser.parse_args()
-    if len({path.resolve() for path in (args.source, args.field_output, args.virtual_output)}) != 3:
+    paths = [path.resolve() for path in (args.source, args.field_output, args.virtual_output) if path is not None]
+    if len(set(paths)) != len(paths):
         parser.error('源文件和两份输出必须使用不同路径。')
     try:
         field = read_field_mission(args.source)
     except (ValueError, OSError, yaml.YAMLError) as error:
         parser.error(str(error))
-    for output, task in ((args.field_output, field), (args.virtual_output, virtual_mission(field))):
-        output.write_text(yaml.safe_dump(task, allow_unicode=True, sort_keys=False), encoding='utf-8')
+    args.field_output.write_text(yaml.safe_dump(field, allow_unicode=True, sort_keys=False), encoding='utf-8')
+    if args.virtual_output is not None:
+        args.virtual_output.write_text(yaml.safe_dump(virtual_mission(field), allow_unicode=True, sort_keys=False),
+                                       encoding='utf-8')
     print(f'{len(STATION_ORDER)} 站，' + ' → '.join(STATION_ORDER))
 
 

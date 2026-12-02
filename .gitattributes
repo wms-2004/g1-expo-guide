@@ -1,2 +1,3 @@
 tools/expo-guide/*.sh text eol=lf
+tools/expo-guide/**/*.sh text eol=lf
 tools/duplex-host-body-audio.patch text eol=lf

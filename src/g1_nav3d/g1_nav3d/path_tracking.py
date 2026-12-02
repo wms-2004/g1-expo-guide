@@ -9,6 +9,18 @@ def wrap(angle):
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
+def goal_arrival_config(config, goal_xy, *, position_only=False):
+    for profile in config.get('oriented_goal_arrival_profiles', ()):
+        if (math.dist(goal_xy, profile['position_xy']) <= .001
+                and (not position_only or profile.get('apply_in_stop_mode', False))):
+            return {**config, **{key: profile[key] for key in (
+                'goal_tolerance', 'yaw_tolerance', 'terminal_alignment_position_margin',
+                'terminal_yaw_stop_tolerance', 'terminal_alignment_strict_position',
+                'terminal_turn_position_limit', 'terminal_lookahead', 'arrival_max_linear')
+                if key in profile}}
+    return config
+
+
 class Route:
     def __init__(self, points):
         points = np.asarray(points, dtype=float)
@@ -97,6 +109,7 @@ class PathFollower:
         self.correcting = False
         self.stable_since = None
         self.turn_best = None
+        self.turn_started = False
         self.turn_time = None
         self.phase_since = None
         self.fault_state = 'terminal_turn_unresponsive'
@@ -149,18 +162,18 @@ class PathFollower:
         position = np.asarray(position, dtype=float)
         if not np.isfinite(position).all() or not math.isfinite(yaw):
             return Command(state='waiting_tf')
-        route, c = self.route, self.c
-        if self.mode == 'align':
-            for profile in c.get('oriented_goal_arrival_profiles', ()):
-                if math.dist(self.goal[:2], profile['position_xy']) <= .001:
-                    c = {**c, **{key: profile[key] for key in (
-                        'goal_tolerance', 'terminal_alignment_position_margin',
-                        'terminal_yaw_stop_tolerance', 'terminal_alignment_strict_position')
-                        if key in profile}}
-                    break
+        route = self.route
+        c = self.c if self.mode == 'through' else goal_arrival_config(
+            self.c, self.goal[:2], position_only=self.mode == 'stop')
         distance = float(np.linalg.norm(self.goal[:2]-position[:2]))
         tolerance = float(c['waypoint_tolerance'] if self.mode == 'through' else c['goal_tolerance'])
         arrived = distance <= tolerance and height_ok
+        turn_limit = c.get('terminal_turn_position_limit') if self.mode == 'align' else None
+        if (turn_limit is not None and (self.phase == 'align' or self.turn_started)
+                and (distance > turn_limit or not height_ok)):
+            self.fault_state = 'terminal_drift'
+            self._stage('fault')
+            return Command(state=self.fault_state)
         if self.phase in ('brake', 'recover', 'settle'):
             if self.phase_since is None:
                 self.phase_since = now
@@ -186,7 +199,8 @@ class PathFollower:
             self._stage('follow')
         brake_radius = tolerance
         alignment_margin = c.get('terminal_alignment_position_margin', 0.)
-        needs_turn = self.goal_yaw is not None and abs(wrap(self.goal_yaw-yaw)) > c['yaw_tolerance']
+        needs_turn = (self.mode == 'align' and self.goal_yaw is not None
+                      and abs(wrap(self.goal_yaw-yaw)) > c['yaw_tolerance'])
         if self.mode == 'align' and self.goal_yaw is not None and alignment_margin > 0:
             # Leave room for stepping drift, provided the planner can reach
             # that far into the arrival band. The final receipt still uses it all.
@@ -227,12 +241,17 @@ class PathFollower:
                     return Command(state='terminal_turn_unresponsive')
                 # The native gait needs a real stepping command, not a tiny P correction.
                 speed = min(c['max_angular'], c['terminal_max_angular'])
+                self.turn_started = True
                 return Command(0., math.copysign(speed, error), 'aligning_goal_yaw')
         if self.phase == 'settle':
             if self._stable(velocity, now, stationary):
                 if self.goal_yaw is None or abs(wrap(self.goal_yaw-yaw)) <= c['yaw_tolerance']:
                     self._stage('done')
                     return Command(state='goal_reached')
+                if turn_limit is not None and self.turn_started:
+                    self.fault_state = 'terminal_turn_unresponsive'
+                    self._stage('fault')
+                    return Command(state=self.fault_state)
                 if alignment_margin > 0 and distance > brake_radius:
                     self.correcting = True
                     self._stage('follow')
@@ -242,6 +261,11 @@ class PathFollower:
 
         route.project(position[:2], search=float(c.get('projection_window', 3.)), end=end_distance)
         look = float(c['terrain_lookahead'] if terrain else c['lookahead'])
+        turn_lookahead = c.get('terminal_lookahead')
+        if not terrain and turn_lookahead is not None:
+            slow_radius = c['arrival_slow_radius']
+            blend = float(np.clip(2.-distance/slow_radius, 0., 1.))
+            look += blend*(turn_lookahead-look)
         target = route.point(min(route.progress+look, end_distance) if end_distance is not None else route.progress+look)
         dx, dy = target[:2]-position[:2]
         fx, fy = math.cos(yaw)*dx+math.sin(yaw)*dy, -math.sin(yaw)*dx+math.cos(yaw)*dy
@@ -255,10 +279,8 @@ class PathFollower:
         curvature = 2.*fy / max(length*length, .01)
         cap = min(float(c['max_linear']), speed_cap)
         if self.rail_speed_profile is not None:
-            origins, vectors, lengths_sq, limits, near_speed, buffer = self.rail_speed_profile
-            delta = position[:2]-origins
-            along = np.clip((delta*vectors).sum(axis=1)/lengths_sq,0.,1.)
-            surplus = float(np.min(np.linalg.norm(delta-along[:,None]*vectors,axis=1)-limits))
+            near_speed, buffer = self.rail_speed_profile[-2:]
+            surplus = self.rail_surplus(position)
             available = max(0., surplus-buffer-c.get('obstacle_reaction_time', .5)*c['max_linear'])
             cap = min(cap, math.sqrt(near_speed**2+2.*c['arrival_deceleration']*available))
         if terrain:
@@ -280,3 +302,16 @@ class PathFollower:
         angular = float(np.clip(linear*curvature, -angular_limit, angular_limit))
         return Command(max(0., linear), angular,
                        'correcting_goal_position' if self.correcting else 'following')
+
+    def rail_surplus(self, position, indices=None):
+        if self.rail_speed_profile is None:
+            return float('inf')
+        origins, vectors, lengths_sq, limits, _, _ = self.rail_speed_profile
+        if indices is not None:
+            if not indices:
+                return float('inf')
+            origins, vectors, lengths_sq, limits = (
+                values[indices] for values in (origins, vectors, lengths_sq, limits))
+        delta = position[:2]-origins
+        along = np.clip((delta*vectors).sum(axis=1)/lengths_sq,0.,1.)
+        return float(np.min(np.linalg.norm(delta-along[:, None]*vectors, axis=1)-limits))

@@ -29,6 +29,7 @@ setup(
         'nav3d_waypoint_panel = g1_nav3d.waypoint_panel:main',
         'nav3d_planner = g1_nav3d.planner_node:main',
         'nav3d_controller = g1_nav3d.controller_node:main',
+        'nav3d_depth_obstacles = g1_nav3d.depth_obstacles:main',
         'nav3d_tour = g1_nav3d.tour_node:main',
         'nav3d_duplex_bridge = g1_nav3d.duplex_bridge_node:main',
         'nav3d_duplex_body_audio = g1_nav3d.duplex_body_audio:main',

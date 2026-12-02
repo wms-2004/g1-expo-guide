@@ -13,6 +13,7 @@ from __future__ import annotations
 from copy import deepcopy
 import json
 import os
+from threading import Lock
 import time
 
 import numpy as np
@@ -21,21 +22,25 @@ import yaml
 from geometry_msgs.msg import Point, PoseStamped, PoseWithCovarianceStamped
 from nav_msgs.msg import Path, OccupancyGrid
 from rclpy.node import Node
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
+from scipy.spatial.transform import Rotation
 from std_msgs.msg import Bool, ColorRGBA, Empty, String
 from tf2_ros import Buffer, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
 from .params import load_config
+from .exhibit_geometry import board_blocked_mask, goal_approach
 from .planner3d import path_clearance, plan_path
 from .voxelmap import VoxelMap
 from .traversal import GroundReference
-from .path_tracking import Route
-from .local_replan import inflate_dynamic, repair_route, route_hits
+from .path_tracking import Route, goal_arrival_config
+from .surveyed_route import enter_surveyed_route
+from .local_replan import inflate_dynamic, low_obstacle_mask, repair_route, route_hits
 from .mission_route import assemble_mission_route
 from .heading_alignment import mission_yaws
 
@@ -117,6 +122,8 @@ class Planner3D(Node):
         self._mission_index = 0
         self._mission_message = None
         self.zones = []                                   # (mode, center, size), mode ∈ block/free
+        self.boards = []
+        self.route_references = []
         self._zone_ver = -1
         self._zone_masks = (None, None)
         self._last_mesh_xy = None
@@ -128,7 +135,12 @@ class Planner3D(Node):
         # 动态障碍: 用 numpy 数组存(体素索引 + 时间戳), 避免逐点写 dict 的 Python 循环
         self.dyn_idx = np.zeros((0, 3), np.int64)
         self.dyn_t = np.zeros((0,))
-        self.dyn_ttl = 3.0
+        self.dyn_ttl = float(self.cfg['planner'].get('dynamic_obstacle_ttl', 3.0))
+        self._blocked_since = None
+        self._replan_heartbeat = None
+        self._heartbeat_lock = Lock()
+        self._depth_points = np.empty((0, 3))
+        self._depth_stamp = -float('inf')
         qos_latch = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
                                reliability=QoSReliabilityPolicy.RELIABLE)
         # 同一话题订两遍(volatile + 锁存): 工具/编辑器用锁存发, `ros2 topic pub` 默认发 volatile,
@@ -165,6 +177,9 @@ class Planner3D(Node):
         if self.get_parameter('dynamic_obstacles').value:
             self.create_subscription(PointCloud2, self.tp['local_cloud_topic'], self.on_cloud,
                 QoSProfile(depth=1, reliability=QoSReliabilityPolicy.BEST_EFFORT))
+            if self.tp.get('depth_obstacle_topic') and self.vmap.ground_height is not None:
+                self.create_subscription(PointCloud2, self.tp['depth_obstacle_topic'], self.on_depth_cloud,
+                    QoSProfile(depth=1, reliability=QoSReliabilityPolicy.BEST_EFFORT))
         self.publish_static_markers()
         self.plan_frames_xyz = None
         period = float(self.get_parameter('replan_period').value) or \
@@ -173,6 +188,10 @@ class Planner3D(Node):
         # a new waypoint waiting behind an old timer deadline.
         self._plan_timer = self.create_timer(period, self.tick,
             clock=Clock(clock_type=ClockType.STEADY_TIME))
+        if float(self.cfg['planner'].get('dynamic_replan_delay', 0.)) > 0.:
+            self._heartbeat_group = MutuallyExclusiveCallbackGroup()
+            self.create_timer(.5, self.replan_heartbeat, callback_group=self._heartbeat_group,
+                              clock=Clock(clock_type=ClockType.STEADY_TIME))
         self._plan_period = period
         self._last_plan_progress = time.monotonic()
         # 静态地图使用 transient-local QoS, 晚加入的 RViz 也能收到。
@@ -195,6 +214,23 @@ class Planner3D(Node):
             for z in cfg.get(key, []) or []:
                 self.zones.append((mode, np.asarray(z['center'], float),
                                    np.asarray(z['size'], float)))
+        for board in cfg.get('board_footprints', []):
+            ends = np.asarray(board['endpoints'], dtype=float)
+            projection = float(board.get('base_projection_m', .25))
+            if (ends.shape != (2, 3) or not np.isfinite(ends).all()
+                    or np.linalg.norm(ends[1, :2] - ends[0, :2]) < .2
+                    or not np.isfinite(projection) or projection <= 0.):
+                raise ValueError('展板约束需要两个实测地图端点及有效底座伸出量')
+            self.boards.append((self.to_level(ends)[:, :2], projection))
+        for reference in cfg.get('route_references', []):
+            goal = np.asarray(reference['goal_xy'], float)
+            samples = np.asarray(reference['path_xyz'], float)
+            if (goal.shape != (2,) or samples.ndim != 2 or samples.shape[1:] != (3,)
+                    or not 2 <= len(samples) <= 3500 or not np.isfinite(goal).all()
+                    or not np.isfinite(samples).all()
+                    or np.linalg.norm(samples[-1, :2]-goal) > .35):
+                raise ValueError('圆弧路线需要有效的站点目标和路径采样')
+            self.route_references.append((goal, self.to_level(samples)))
         self._zone_ver += 1
         self._route = self._route_message = None
         self.get_logger().info(f'任务约束 {os.path.basename(path)}: 禁行/挖空区 {len(self.zones)} 个; 航点由任务节点管理')
@@ -407,6 +443,9 @@ class Planner3D(Node):
             if np.any(i1 <= i0):
                 continue
             tgt[i0[0]:i1[0], i0[1]:i1[1], i0[2]:i1[2]] = True
+        if getattr(self, 'boards', ()):
+            block |= board_blocked_mask(
+                self.vmap, self.boards, self.robot.footprint_radius + self.robot.safety_margin)
         self._zone_masks = (block if block.any() else None, free if free.any() else None)
         self._zone_built_ver = self._zone_ver
         return self._zone_masks
@@ -443,6 +482,17 @@ class Planner3D(Node):
             last = np.ones(len(key), bool)
             last[:-1] = key[1:] != key[:-1]
             self.dyn_idx, self.dyn_t = self.dyn_idx[order][last], self.dyn_t[order][last]
+
+    def on_depth_cloud(self, msg):
+        if msg.header.frame_id != self.tp['map_frame']:
+            return
+        try:
+            points = point_cloud2.read_points_numpy(
+                msg, field_names=('x', 'y', 'z'), skip_nans=True).reshape(-1, 3)
+        except (ValueError, TypeError, AssertionError):
+            return
+        self._depth_points = self.to_level(points)
+        self._depth_stamp = _token(msg.header.stamp) * 1e-9
 
     # ---------- 规划 ----------
     def robot_pose(self):
@@ -546,6 +596,16 @@ class Planner3D(Node):
         self._route_waiting = True
         self.get_logger().warn(f'等待可通行路径: {info}', throttle_duration_sec=3.)
 
+    def replan_heartbeat(self):
+        with self._heartbeat_lock:
+            if self._replan_heartbeat is None:
+                return
+            path, mission, deadline = self._replan_heartbeat
+            if time.monotonic() < deadline:
+                self.pub_path.publish(path)
+                if mission is not None:
+                    self.pub_mission_plan.publish(mission)
+
     def build_mission_route(self, pose, blocked, free):
         stations = self.to_level(self._mission_goals).copy()
         for station in stations:
@@ -553,6 +613,9 @@ class Planner3D(Node):
         config = self.cfg['planner']
 
         def plan_leg(start, goal):
+            reference = self.surveyed_goal_path(start, goal, blocked, free)
+            if reference is not None:
+                return reference
             return plan_path(self.vmap, start, goal, self.robot, self.cost,
                 extra_preblocked=blocked, extra_free=free,
                 region_margin=tuple(config['region_margin']), max_nodes=config['max_nodes'])
@@ -569,6 +632,34 @@ class Planner3D(Node):
             self._route_waiting = False
         return route, info
 
+    def plan_goal_path(self, pose, goal, blocked, free):
+        reference = self.surveyed_goal_path(pose, goal, blocked, free)
+        if reference is not None:
+            return reference
+        config = self.cfg['planner']
+        options = dict(extra_preblocked=blocked, extra_free=free,
+                       region_margin=tuple(config['region_margin']), max_nodes=config['max_nodes'])
+        length = float(config.get('straight_approach_m', 0.))
+        heading = None
+        if length > 0. and self.goal_rotation is not None:
+            heading = Rotation.from_quat(self.goal_rotation).apply([1., 0., 0.])
+            if self.level is not None:
+                heading = self.level[:3, :3] @ heading
+        return goal_approach(self.vmap, pose, goal, self.robot, self.cost, options, heading, length)
+
+    def surveyed_goal_path(self, pose, goal, blocked, free):
+        for xy, reference in getattr(self, 'route_references', ()):
+            if np.linalg.norm(self.to_map(goal)[:2]-xy) > .02:
+                continue
+            if np.linalg.norm(pose[:2]-goal[:2]) < .45 and np.linalg.norm(
+                    pose[:2]-reference[0, :2]) > .85:
+                return None  # At S, the first goal shares the closing coordinates.
+            path = enter_surveyed_route(self.vmap, pose, reference, self.robot, self.cost, blocked, free)
+            if path is None:
+                return None, {'reason': '现场起点或圆弧通道不可通行，等待重新确认'}
+            return path, {'route': 'surveyed_arc'}
+        return None
+
     def tick(self):
         self._last_plan_progress = time.monotonic()
         if self.goal is None:
@@ -580,6 +671,12 @@ class Planner3D(Node):
         pose[2] = self.ground_z(pose[:2], pose[2])
         zone_block, free = self._build_zone_masks()
         blocked = self._dynamic_mask(pose)
+        depth_stamp = getattr(self, '_depth_stamp', -float('inf'))
+        if (np.isfinite(depth_stamp) and -.05 <= self.get_clock().now().nanoseconds * 1e-9 - depth_stamp <= .65
+                and len(self._depth_points)):
+            depth = low_obstacle_mask(
+                self.vmap, self._depth_points, self.robot.footprint_radius + self.robot.safety_margin)
+            blocked = depth if blocked is None else blocked | depth
         if zone_block is not None:
             blocked = zone_block if blocked is None else blocked | zone_block
         config = self.cfg['planner']
@@ -597,12 +694,12 @@ class Planner3D(Node):
                 else:
                     goal = self.to_level(self.goal).copy()
                     goal[2] = self.ground_z(goal[:2], goal[2])
-                    path, info = plan_path(self.vmap, pose, goal, self.robot, self.cost,
-                        extra_preblocked=blocked, extra_free=free,
-                        region_margin=tuple(config['region_margin']), max_nodes=config['max_nodes'])
+                    path, info = self.plan_goal_path(pose, goal, blocked, free)
                     if path is None:
                         return self.wait_for_route(pose_map, info)
-                    if np.linalg.norm(path[-1, :2]-goal[:2]) > self.cfg['controller']['goal_tolerance']:
+                    arrival = goal_arrival_config(self.cfg['controller'], self.goal[:2],
+                                                  position_only=self.goal_rotation is None)
+                    if np.linalg.norm(path[-1, :2]-goal[:2]) > arrival['goal_tolerance']:
                         return self.wait_for_route(pose_map, '目标吸附过远，请把 Goal 放在可通行地面上')
                     self._route = Route(path)
                 changed = True
@@ -619,20 +716,38 @@ class Planner3D(Node):
                 self._route.project(pose[:2], search=max(3., self._plan_period*2.))
             hits = route_hits(self._route, self.vmap, blocked, horizon)
             if len(hits):
-                # Stop publishing the blocked route before a potentially slow search.
-                self.wait_for_route(pose_map, '前方路径被挡，正在局部重规划')
-                if self._mission_goals is not None:
-                    route, info = self.build_mission_route(pose, blocked, free)
-                    if route is None:
-                        return self.wait_for_route(pose_map, info)
-                    self.get_logger().info('连续任务绕行完成，保留已通过航点，按序经过全部剩余航点')
+                # Only transient observations may retain the live plan for the
+                # controller's swept-path guard while waiting for a pedestrian.
+                delay = float(config.get('dynamic_replan_delay', 0.))
+                dynamic = delay > 0 and not len(route_hits(self._route, self.vmap, zone_block, horizon))
+                keep_alive = dynamic and not self._route_waiting
+                if keep_alive:
+                    now = time.monotonic()
+                    key = (_token(self.goal_stamp), self._mission_index)
+                    if self._blocked_since is None or self._blocked_since[0] != key:
+                        self._blocked_since = (key, now)
+                    self.publish_route(pose_map, changed=changed)
+                    if now-self._blocked_since[1] < delay:
+                        return
+                    with self._heartbeat_lock:
+                        self._replan_heartbeat = (self._route_message, self._mission_message, now+2.)
                 else:
-                    path, info = repair_route(self._route, self.vmap, pose, blocked, free,
-                                              self.robot, self.cost, config)
-                    if path is None:
-                        return self.wait_for_route(pose_map, info)
-                    self._route = Route(path)
-                    self.get_logger().info(f'局部绕行完成，保留后续 {info["retained_points"]} 个路径点')
+                    self.wait_for_route(pose_map, '前方路径被挡，正在局部重规划')
+                try:
+                    if self._mission_goals is not None:
+                        route, info = self.build_mission_route(pose, blocked, free)
+                    else:
+                        path, info = repair_route(self._route, self.vmap, pose, blocked, free,
+                                                  self.robot, self.cost, config)
+                        route = Route(path) if path is not None else None
+                finally:
+                    if keep_alive:
+                        with self._heartbeat_lock:
+                            self._replan_heartbeat = None
+                if route is None:
+                    return self.wait_for_route(pose_map, info)
+                self._route = route
+                self.get_logger().info('局部绕行完成，保留原任务目标')
                 changed = True
             elif self._route_waiting:
                 # If a person leaves, resume from HERE rather than the old start.
@@ -643,6 +758,8 @@ class Planner3D(Node):
                 else:
                     self._route = Route(self._route.remainder())
                 changed = True
+            if not len(hits) or changed:
+                self._blocked_since = None
         except (ValueError, MemoryError) as exc:
             return self.wait_for_route(pose_map, str(exc))
         self._route_waiting = False

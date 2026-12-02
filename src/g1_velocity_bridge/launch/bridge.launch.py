@@ -9,6 +9,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 def generate_launch_description():
     cfg=os.path.join(get_package_share_directory('g1_velocity_bridge'),'config','bridge.yaml')
     return LaunchDescription([
+        DeclareLaunchArgument('config_file',default_value=cfg),
         DeclareLaunchArgument('dry_run',default_value='true'),
         DeclareLaunchArgument('prepare_walkrun_on_enable',default_value='false'),
         DeclareLaunchArgument('auto_enable_motion',default_value='false'),
@@ -16,7 +17,7 @@ def generate_launch_description():
         DeclareLaunchArgument('yaw_sign',default_value=os.environ.get('G1_YAW_SIGN','1.0')),
         Node(package='g1_velocity_bridge',executable='nav_velocity_bridge',output='screen',
              additional_env={'RMW_IMPLEMENTATION':'rmw_fastrtps_cpp'},
-             parameters=[cfg,{'dry_run':LaunchConfiguration('dry_run'),
+             parameters=[LaunchConfiguration('config_file'),{'dry_run':LaunchConfiguration('dry_run'),
                              'input_topic':LaunchConfiguration('input_topic'),
                              'yaw_sign':ParameterValue(LaunchConfiguration('yaw_sign'),value_type=float),
                              'auto_enable_motion':LaunchConfiguration('auto_enable_motion'),

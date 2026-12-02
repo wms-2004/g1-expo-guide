@@ -49,6 +49,9 @@ class WaypointManager(Node):
         tour = self.cfg.get('tour', {})
         station_voice = self.duplex_control or tour.get('station_only')
         self.station_tour = TourGate(True) if not self.continuous and tour.get('enabled') and station_voice else None
+        self.stop_dwell = float(self.cfg.get('mission', {}).get('stop_dwell_seconds', 0.))
+        if not math.isfinite(self.stop_dwell) or self.stop_dwell < 0.:
+            raise ValueError('stop_dwell_seconds must be finite and nonnegative')
         self._mission_token = None
         self._last_goal_stamp = 0
         self.duplex_owner = None
@@ -398,7 +401,7 @@ class WaypointManager(Node):
         if self.queue.arrive(stamp_key(msg.header.stamp)):
             self.stationary.reset()
             self.stable_since = None
-            self.hold_deadline = time.monotonic()+10.
+            self.hold_deadline = time.monotonic()+10.+getattr(self, 'stop_dwell', 0.)
             self.message = f'航点 {self.queue.index+1} 已到达，等待站稳'
             self.publish()
 
@@ -518,6 +521,9 @@ class WaypointManager(Node):
             except Exception as exc:
                 self.cancel('audio_error', f'音频播放失败，任务已停车：{exc}')
             return
+        dwell = getattr(self, 'stop_dwell', 0.)
+        if dwell and self.queue.state == 'settling' and now-self.stable_since < .35+dwell:
+            return
         token = self.queue.token
         if self.queue.finish_stop(token):
             self.hold_deadline = None
@@ -592,6 +598,8 @@ class WaypointManager(Node):
             self.publish()
 
     def on_controller(self, msg):
+        if self.queue.active and msg.data == 'board_clearance_violation':
+            return self.cancel('board_clearance_violation', '展板净空不足，任务已停车')
         if self.queue.active and msg.data == 'terminal_drift':
             self.cancel('terminal_drift', '终点姿态调整发生位移，任务已停车')
         elif self.queue.active and msg.data == 'terminal_turn_unresponsive':
