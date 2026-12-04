@@ -1,0 +1,196 @@
+controller:
+  arrival_deceleration: 0.5
+  arrival_max_linear: 0.4
+  arrival_slow_radius: 0.6
+  emergency_zone: 0.4
+  goal_height_tolerance: 0.15
+  goal_tolerance: 0.3
+  guard_half_width: 0.4
+  lookahead: 0.65
+  max_angular: 0.5
+  max_linear: 0.3
+  obstacle_deceleration: 0.35
+  obstacle_reaction_time: 0.5
+  obstacle_timeout: 1.0
+  projection_window: 3.0
+  resume_hold: 0.5
+  rotate_to_path_angle: 1.2
+  slow_zone: 2.2
+  stale_plan_timeout: 6.0
+  terminal_alignment_position_margin: 0.12
+  terminal_correction_speed: 0.16
+  terminal_max_angular: 0.42
+  terminal_position_window: 0.9
+  terminal_settle_speed: 0.06
+  terminal_settle_time: 0.35
+  terminal_settle_timeout: 10.0
+  terminal_turn_stall_timeout: 6.0
+  terminal_yaw_progress: 0.035
+  terminal_yaw_settle_speed: 0.08
+  terminal_yaw_stop_tolerance: 0.3141592653589793
+  terrain_height_trigger: 0.08
+  terrain_lookahead: 0.4
+  terrain_max_angular: 0.4
+  terrain_max_linear: 0.2
+  traversal_height: 0.3
+  waypoint_tolerance: 0.3
+  yaw_tolerance: 0.4363323129985824
+  terminal_alignment_strict_position: true
+  rail_speed_profile:
+    rails:
+    - - - 0.36743601102322354
+        - 1.0596572069116423
+      - - 2.3527819771626772
+        - -0.7769927581930753
+    - - - 2.386205709765652
+        - -0.8173078357259037
+      - - 4.406043537371449
+        - 1.1428591937569577
+    - - - 7.148317134789521
+        - 2.1131404693287537
+      - - 21.402229248088695
+        - -10.345210390532408
+    - - - 20.989386173477108
+        - -11.209191298461292
+      - - 5.214002155100681
+        - -28.180467495272406
+    - - - 2.511085619944546
+        - -28.549613081271882
+      - - -9.796879412306732
+        - -17.157904469454557
+    - - - 17.988417935361035
+        - -14.017680127036348
+      - - 5.0143
+        - -27.9951
+    - - - 2.6767
+        - -28.3741
+      - - -9.5204
+        - -16.8649
+    protection_m:
+    - 0.95
+    - 0.7
+    - 0.7
+    - 0.7
+    - 0.7
+    - 0.95
+    - 0.95
+    speed: 0.25
+    buffer_m: 0.45
+  enforce_rail_clearance: true
+  oriented_goal_arrival_profiles:
+  - position_xy:
+    - 6.017355373052712
+    - 0.6279874909700848
+    yaw_tolerance: 0.5585053606381855
+    terminal_yaw_stop_tolerance: 0.4188790204786391
+    terminal_alignment_position_margin: 0.16
+    terminal_turn_position_limit: 0.23
+    terminal_lookahead: 0.4
+    arrival_max_linear: 0.2
+  - position_xy:
+    - 19.36878787878788
+    - -10.931212121212123
+    yaw_tolerance: 0.5585053606381855
+    terminal_yaw_stop_tolerance: 0.4188790204786391
+    terminal_alignment_position_margin: 0.17
+    terminal_turn_position_limit: 0.24
+    terminal_lookahead: 0.4
+    arrival_max_linear: 0.2
+  - position_xy:
+    - 3.828571428571431
+    - -26.914285714285718
+    yaw_tolerance: 0.5585053606381855
+    terminal_yaw_stop_tolerance: 0.4188790204786391
+    terminal_alignment_position_margin: 0.17
+    terminal_turn_position_limit: 0.23
+    terminal_lookahead: 0.4
+    arrival_max_linear: 0.2
+cost:
+  clear_band: 0.8
+  clear_weight: 1.5
+  edge_band: 0.8
+  edge_drop_ref: 0.3
+  edge_weight: 1.0
+  prefer_low: true
+  risk_radius: 0.3
+  risk_weight: 1.5
+  slope_cost: 2.0
+frame_id: map
+mission:
+  continuous: false
+  waypoint_align_heading: true
+  waypoint_dwell_seconds: 5.0
+  waypoint_yaw_gain: 2.0
+  waypoint_yaw_max_speed: 0.8
+  waypoint_yaw_min_speed: 0.25
+  waypoint_yaw_rate_damping: 0.75
+  waypoint_yaw_stall_timeout: 6.0
+  waypoint_yaw_timeout: 30.0
+  waypoint_yaw_tolerance: 0.9599310885968813
+  stop_dwell_seconds: 5.0
+planner:
+  goal_xy_tolerance: 0.7
+  local_horizon: 6.0
+  local_region_margin:
+  - 1.5
+  - 3.0
+  local_rejoin_distance: 10.0
+  max_nodes: 3000000
+  region_margin:
+  - 1.5
+  - 3.0
+  - 8.0
+  - 12.0
+  rejoin_margin: 0.8
+  replan_period: 0.75
+  dynamic_obstacle_ttl: 1.25
+  dynamic_replan_delay: 1.5
+  straight_approach_m: 0.0
+robot:
+  body_height: 1.35
+  body_segments:
+  - - 0.3
+    - 0.35
+    - 0.12
+  - - 0.35
+    - 1.05
+    - 0.32
+  - - 1.05
+    - 1.35
+    - 0.25
+  edge_margin: 0.1
+  foot_clearance: 0.3
+  footprint_radius: 0.35
+  safety_margin: 0.05
+  step_down: 0.3
+  step_height_limit: 0.3
+  step_reach: 0.5
+  step_up: 0.3
+  support_depth: 0.2
+  support_xy_radius: 0.1
+topics:
+  base_frame: nav_base
+  cmd_vel_topic: /nav/cmd_vel_raw
+  goal_topic: /goal_pose
+  local_cloud_frame: camera_init
+  local_cloud_topic: /cloud_registered
+  map_frame: map
+  marker_topic: /nav3d/markers
+  plan_topic: /nav3d/plan
+tour:
+  asr_backend: minimax
+  asr_topic: /audio_msg
+  enabled: false
+  microphone_interface: eth0
+  microphone_source: 192.168.123.161
+  model: MiniMax-M3.1-Flash
+  tts_gain: 1.5
+  tts_model: speech-2.8-turbo
+  voice_id: presenter_male
+  wake_session_seconds: 15.0
+  wake_word_enabled: true
+  wake_words:
+  - 小天
+  - 你好小天
+  station_only: false
+  microphone_allow_in_localhost: true

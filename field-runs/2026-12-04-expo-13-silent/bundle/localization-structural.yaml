@@ -1,0 +1,26 @@
+global_localization:
+  ros__parameters:
+    initial_pose_is_planar: true
+    initial_z: 0.0
+    initial_roll: 3.141592653589793
+    initial_pitch: 0.0
+    map_voxel: 0.15
+    scan_voxel: 0.1
+    frequency: 2.0
+    max_distance: 0.3
+    fitness_threshold: 0.7
+    max_rmse: 0.2
+    ceiling_filter_enabled: true
+    match_map_height_bounds: true
+    map_height_padding: 0.1
+    min_height_retained_fraction: 0.5
+    correction_alpha: 0.35
+    max_correction_xy: 0.15
+    max_correction_z: 0.1
+    max_correction_angle: 0.08726646259971647
+    crop_radius: 50.0
+    fov: 6.283185307179586
+    iterations: 20
+    sync_slop: 0.05
+    max_scan_age: 1.0
+    flat_floor_structural_matching: true

@@ -1,0 +1,249 @@
+{
+  "accepted": true,
+  "sensors_only_plus_planner": true,
+  "start": {
+    "pose_xyz_m": [
+      -0.25878947713141365,
+      -1.06000292395104,
+      0.007276028266955866
+    ],
+    "yaw_deg": -138.5390599961425,
+    "start_position_error_m": 0.027523884084540352,
+    "start_yaw_error_deg": 0.5073712428771097,
+    "pose_samples": 14,
+    "static_spread_m": 0.010853356248583816,
+    "accepted_icp_samples": 3,
+    "median_icp_fitness": 0.9341505131128849,
+    "median_icp_rmse_m": 0.07070096941695611,
+    "independent_structure": {
+      "accepted": true,
+      "inlier_fraction": 0.9565217391304348,
+      "horizontal_support": 0.44400598389722734,
+      "separation": 0.11579438585233154
+    },
+    "independent_accepted_frames": 3,
+    "independent_frames": 3,
+    "turn_frames": 17,
+    "turn_max_return_count": 0,
+    "turn_clear_fraction": 1.0,
+    "turn_clear": true,
+    "position_limit_m": 0.12,
+    "yaw_limit_deg": 30.0
+  },
+  "planner": {
+    "accepted": true,
+    "stations": [
+      "S",
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      "C2",
+      "D1",
+      "D2",
+      "E1",
+      "E2",
+      "F1",
+      "F2"
+    ],
+    "route_length_m": 53.94914887009619,
+    "route_start_error_m": 0.013315907622615045,
+    "min_guard_surplus_m": 0.24272826296607053,
+    "station_checks": [
+      {
+        "station": "S",
+        "endpoint_error_m": 0.032778954925493625,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "A1",
+        "endpoint_error_m": 0.003242254942899271,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "A2",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": 0.721572848604864,
+        "accepted": true
+      },
+      {
+        "station": "B1",
+        "endpoint_error_m": 0.03391245544254345,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "B2",
+        "endpoint_error_m": 0.005097871943826228,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "C1",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "C2",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": 0.3962502938890878,
+        "accepted": true
+      },
+      {
+        "station": "D1",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "D2",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "E1",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "E2",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": null,
+        "accepted": true
+      },
+      {
+        "station": "F1",
+        "endpoint_error_m": 0.0,
+        "turn_reserve_m": 0.3844038660219289,
+        "accepted": true
+      },
+      {
+        "station": "F2",
+        "endpoint_error_m": 4.440892098500626e-16,
+        "turn_reserve_m": null,
+        "accepted": true
+      }
+    ]
+  },
+  "last_localization_status": {
+    "state": "accepted",
+    "fitness": 0.9354482758620689,
+    "rmse": 0.06954204509382027,
+    "correction_step": {
+      "xy": 0.006414959541264047,
+      "z": 0.0037233667845546457,
+      "angle": 0.0016360010278405866
+    },
+    "matching_points": {
+      "total": 5092,
+      "ceiling_removed": 72,
+      "used": 5020
+    },
+    "method": "full_cloud"
+  },
+  "recent_turn_return_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "recent_independent_structure": [
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9612903225806452,
+      "horizontal_support": 0.4926387313426141,
+      "separation": 0.11775036368618638
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9641485275288092,
+      "horizontal_support": 0.4416960002471059,
+      "separation": 0.11545189171824136
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9565217391304348,
+      "horizontal_support": 0.44400598389722734,
+      "separation": 0.11579438585233154
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9591567852437418,
+      "horizontal_support": 0.479028463036109,
+      "separation": 0.11280315349808703
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9577836411609498,
+      "horizontal_support": 0.4691797318826917,
+      "separation": 0.11459005593412129
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9597402597402598,
+      "horizontal_support": 0.435204390271214,
+      "separation": 0.11472561700804236
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.9564068692206077,
+      "horizontal_support": 0.4834987943820881,
+      "separation": 0.11264464878811178
+    },
+    {
+      "accepted": true,
+      "inlier_fraction": 0.95448798988622,
+      "horizontal_support": 0.47075740671766675,
+      "separation": 0.11520153610899517
+    }
+  ],
+  "last_pose": [
+    -0.2534842667004772,
+    -1.0593931803362642,
+    0.0060297296594784,
+    -138.5776875923786
+  ],
+  "node_names": [
+    "clean_s_static_preflight",
+    "global_localization",
+    "laserMapping",
+    "lidar_bridge",
+    "nav3d_planner",
+    "nav_adapter",
+    "transform_fusion"
+  ],
+  "upper_fixed_pose_crosscheck": {
+    "map_points": 5172,
+    "stationary_frames": 7,
+    "persistent_scan_voxels": 97,
+    "inliers_at_28cm": 0.979381443298969,
+    "median_error_m": 0.050815363237532676
+  }
+}

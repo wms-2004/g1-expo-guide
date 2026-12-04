@@ -1,0 +1,67 @@
+/**:
+  ros__parameters:
+    common:
+      imu_topic: /imu
+      lid_topic: /cloud
+      time_offset_lidar_to_imu: 0.0
+      time_sync_en: false
+    cube_side_length: 1000.0
+    feature_extract_enable: false
+    filter_size_map: 0.5
+    filter_size_surf: 0.5
+    mapping:
+      acc_cov: 0.1
+      b_acc_cov: 0.0001
+      b_gyr_cov: 0.0001
+      det_range: 100.0
+      extrinsic_R:
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      extrinsic_T:
+      - -0.011
+      - -0.02329
+      - 0.04412
+      extrinsic_est_en: false
+      fov_degree: 360.0
+      gyr_cov: 0.1
+      initial_world_roll: 3.141592653589793
+      level_world_to_gravity: true
+    max_iteration: 3
+    pcd_save:
+      interval: -1
+      pcd_save_en: true
+    point_filter_num: 3
+    preprocess:
+      blind: 1.0
+      lidar_type: 5
+      scan_line: 4
+      timestamp_unit: 3
+    publish:
+      dense_publish_en: true
+      path_en: false
+      scan_bodyframe_pub_en: true
+      scan_publish_en: true
+    runtime_pos_log_enable: false
+    static_map:
+      candidate_ttl: 6.0
+      confirm_scans: 5
+      confirm_seconds: 0.4
+      display_points: 150000
+      display_radius: 30.0
+      enabled: true
+      endpoint_margin: 0.3
+      max_cells: 2000000
+      max_hit_gap: 2.0
+      max_range: 30.0
+      max_rays: 6000
+      min_range: 1.0
+      publish_period: 1.0
+      remove_misses: 5
+      resolution: 0.15

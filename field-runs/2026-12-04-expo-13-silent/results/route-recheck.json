@@ -1,0 +1,110 @@
+{
+  "S→A1": {
+    "passes": true,
+    "path_length_m": 4.406,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "A1→A2": {
+    "passes": true,
+    "path_length_m": 4.678,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "A2→B1": {
+    "passes": true,
+    "path_length_m": 3.923,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "B1→B2": {
+    "passes": true,
+    "path_length_m": 5.588,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "B2→C1": {
+    "passes": true,
+    "path_length_m": 5.721,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "C1→C2": {
+    "passes": true,
+    "path_length_m": 4.273,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "C2→D1": {
+    "passes": true,
+    "path_length_m": 4.027,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "D1→D2": {
+    "passes": true,
+    "path_length_m": 5.506,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "D2→E1": {
+    "passes": true,
+    "path_length_m": 5.716,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "E1→E2": {
+    "passes": true,
+    "path_length_m": 5.648,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "E2→F1": {
+    "passes": true,
+    "path_length_m": 3.507,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  },
+  "F1→F2": {
+    "passes": true,
+    "path_length_m": 6.6,
+    "centerline_nontraversable_cells": 0,
+    "counts": {},
+    "ground_height_jumps": [],
+    "path_cells": [],
+    "occupancy_evidence": []
+  }
+}

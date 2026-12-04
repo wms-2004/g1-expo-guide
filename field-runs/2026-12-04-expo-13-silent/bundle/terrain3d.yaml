@@ -1,0 +1,58 @@
+format_version: 3
+grid_file: terrain3d.npz
+frame_id: map
+resolution: 0.1
+origin:
+- -12.700000000000001
+- -33.4
+- -0.5
+shape:
+- 391
+- 458
+- 46
+meta:
+  source_points: 132008
+  used_points: 132007
+  clipped_points: 1
+  z_band:
+  - -0.2
+  - 3.8
+  level_transform:
+  - - 1.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 1.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 1.0
+    - 1.2644984722137451
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  source_pcd: localization-full-height.pcd
+  local_ground:
+    models: 2362
+    ground_inlier_points: 74739
+    observed_columns: 56827
+    interpolated_columns: 2657
+    filled_columns: 48
+    algorithm_version: 4
+    bracketed_columns: 238
+    valid_columns: 59532
+    model_cell: 0.9
+    z_search:
+    - -0.24
+    - 0.26
+    tolerance: 0.1
+    min_points: 8
+    max_edge: 0.35
+    max_gap: 0.15
+    max_height_delta: 0.1
+    added_support_voxels: 61569
+  field_review: '2026-12-04 follow-up: eight operator circled speck groups and detached
+    interior returns'

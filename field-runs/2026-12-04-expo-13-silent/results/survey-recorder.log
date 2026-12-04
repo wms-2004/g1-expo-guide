@@ -1,0 +1,43 @@
+[INFO] [1796390413.284377248] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796390413.287610720] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_0.db3' for READ_WRITE.
+[INFO] [1796390413.289483008] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796390413.289983872] [rosbag2_recorder]: Recording...
+[INFO] [1796390413.289497056] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1796390413.493559360] [rosbag2_recorder]: Overriding subscription profile for /cloud
+[INFO] [1796390413.502659072] [rosbag2_recorder]: Subscribed to topic '/cloud'
+[INFO] [1796390413.503356864] [rosbag2_recorder]: Overriding subscription profile for /imu
+[INFO] [1796390413.507720960] [rosbag2_recorder]: Subscribed to topic '/imu'
+[INFO] [1796390413.612188576] [rosbag2_recorder]: Subscribed to topic '/nav/bridge_status'
+[INFO] [1796390413.616150624] [rosbag2_recorder]: Subscribed to topic '/nav/hardware_cmd_vel'
+[INFO] [1796390413.827294752] [rosbag2_recorder]: Subscribed to topic '/initialpose'
+[INFO] [1796390414.032142848] [rosbag2_recorder]: Overriding subscription profile for /Odometry
+[INFO] [1796390414.037101856] [rosbag2_recorder]: Subscribed to topic '/Odometry'
+[INFO] [1796390414.037821536] [rosbag2_recorder]: Overriding subscription profile for /cloud_registered
+[INFO] [1796390414.042920800] [rosbag2_recorder]: Subscribed to topic '/cloud_registered'
+[INFO] [1796390414.059222880] [rosbag2_recorder]: Subscribed to topic '/tf'
+[INFO] [1796390415.602966176] [rosbag2_recorder]: Subscribed to topic '/nav3d/waypoint_state'
+[INFO] [1796390416.841557280] [rosbag2_recorder]: Subscribed to topic '/tf_static'
+[INFO] [1796390417.890255328] [rosbag2_recorder]: Subscribed to topic '/localization'
+[INFO] [1796390418.929613984] [rosbag2_recorder]: Subscribed to topic '/localization/status'
+[INFO] [1796390418.929735200] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1796390458.803514560] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390458.805549056] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_1.db3' for READ_WRITE.
+[INFO] [1796390504.074477120] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390504.076646304] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_2.db3' for READ_WRITE.
+[INFO] [1796390549.017888576] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390549.019427328] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_3.db3' for READ_WRITE.
+[INFO] [1796390594.849366784] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390594.851733632] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_4.db3' for READ_WRITE.
+[INFO] [1796390640.311264064] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390640.313227008] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_5.db3' for READ_WRITE.
+[INFO] [1796390685.044916992] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390685.047189024] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_6.db3' for READ_WRITE.
+[INFO] [1796390729.524925088] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390729.530574496] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_7.db3' for READ_WRITE.
+[INFO] [1796390774.239101632] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390774.241012928] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_8.db3' for READ_WRITE.
+[INFO] [1796390819.493610560] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390819.495156416] [rosbag2_storage]: Opened database '/home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/survey-bag/survey-bag_9.db3' for READ_WRITE.
+[INFO] [1796390837.862229024] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796390837.865515392] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1796390837.869049280] [rosbag2_recorder]: Recording stopped

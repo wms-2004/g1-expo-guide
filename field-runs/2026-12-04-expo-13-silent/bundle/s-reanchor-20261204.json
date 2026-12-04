@@ -1,0 +1,15 @@
+{
+  "candidate": {
+    "x": -0.2825466888721748,
+    "y": -1.0461047555320053,
+    "yaw": -2.4268180382687907
+  },
+  "old_displacement_m": 0.08703135992452735,
+  "first_leg_length_m": 4.036713741890705,
+  "first_leg_min_guard_surplus_m": 0.24272826296607053,
+  "entry_curvature_per_m": 0.9465392193931305,
+  "splice_distance_m": 1.3500000000000005,
+  "later_legs_retained": 11,
+  "departure_yaw_deg": -52.86097176774489,
+  "required_turn_deg": 86.18545947127471
+}

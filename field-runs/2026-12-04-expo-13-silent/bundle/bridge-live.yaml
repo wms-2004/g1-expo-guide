@@ -1,0 +1,17 @@
+nav_velocity_bridge:
+  ros__parameters:
+    auto_enable_motion: false
+    command_timeout: 0.3
+    dry_run: false
+    health_timeout: 0.3
+    input_topic: /nav/guide_cmd_vel
+    max_vx: 0.3
+    max_wz: 0.5
+    network_interface: eth0
+    prepare_walkrun_on_enable: false
+    sdk_command_duration: 0.5
+    terminal_max_wz: 0.42
+    travel_limit: 75.0
+    trial_seconds: 1200.0
+    turn_limit: 0.0
+    yaw_sign: 1.0

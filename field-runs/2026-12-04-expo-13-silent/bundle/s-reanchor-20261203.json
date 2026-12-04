@@ -1,0 +1,30 @@
+{
+  "survey_run": "round2-closer-run-20261203-153030",
+  "previous_s_xy": [
+    -0.626,
+    0.054
+  ],
+  "new_s_xyz": [
+    -0.4300351712586016,
+    -1.101278608394543,
+    -1.2398464251309633
+  ],
+  "new_s_yaw_deg": -34.577020432716274,
+  "above_floor_fit": [
+    -0.4300351712586016,
+    -1.101278608394543,
+    -0.6034828520802534
+  ],
+  "upper_structure_fit": [
+    -0.4654130104044627,
+    -1.1793648708722013,
+    -0.614824271315451
+  ],
+  "splice_from_old_route_m": 3.8167734201120744,
+  "first_leg_length_m": 4.097922626015593,
+  "first_entry_max_curvature_m_inv": 0.25448277207588654,
+  "first_leg_min_surplus_over_guard_m": 0.24264576293577567,
+  "retained_later_stations": 12,
+  "retained_later_legs": 11,
+  "route_length_m": 53.959613619822626
+}

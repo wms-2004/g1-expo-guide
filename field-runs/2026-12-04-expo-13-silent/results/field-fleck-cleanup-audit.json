@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-04",
+  "site_description_zh": "外围为一圈展板。场内固定障碍为柱子、桌椅、盆栽等大型设施，没有零散的小障碍。",
+  "registration": {
+    "screenshot_sha256": "1462dde2b4d733acd9f7f10b5fa603d8a3ecb25fbe91e80f774adb8471f0cd24",
+    "scale_px_per_m": [
+      31.43255097612826,
+      -31.452487821896018
+    ],
+    "offset_px": [
+      231.1588090626127,
+      259.11626864503927
+    ],
+    "station_max_error_px": 0.8098435763262234
+  },
+  "circled_groups": {
+    "A1–A2": {
+      "component_ids": [
+        43
+      ],
+      "cells_before": 2
+    },
+    "A2–B2": {
+      "component_ids": [
+        35
+      ],
+      "cells_before": 1
+    },
+    "C1 内侧": {
+      "component_ids": [
+        22,
+        24,
+        29
+      ],
+      "cells_before": 24
+    },
+    "C2 停点": {
+      "component_ids": [
+        17,
+        18
+      ],
+      "cells_before": 19
+    },
+    "C2–D1": {
+      "component_ids": [
+        16
+      ],
+      "cells_before": 3
+    },
+    "D2–E1": {
+      "component_ids": [
+        8
+      ],
+      "cells_before": 1
+    },
+    "E1 内侧": {
+      "component_ids": [
+        7
+      ],
+      "cells_before": 15
+    },
+    "F1 内侧": {
+      "component_ids": [
+        5
+      ],
+      "cells_before": 32
+    }
+  },
+  "additional_detached_groups": [
+    {
+      "component": 28,
+      "cells": 2,
+      "center_xy_m": [
+        3.55,
+        -9.4
+      ]
+    }
+  ],
+  "removed_projected_cells": 99,
+  "removed_3d_voxels": 573,
+  "removed_measured_points": 623,
+  "preserved_floor_model": true,
+  "preserved_upper_map": true,
+  "validated_for_live_use": false,
+  "occupancy": {
+    "free_cells": 54093,
+    "occupied_cells": 5439,
+    "unknown_cells": 119546
+  }
+}

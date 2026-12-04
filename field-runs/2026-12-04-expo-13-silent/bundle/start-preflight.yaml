@@ -1,0 +1,7 @@
+structural_match_min_inlier_fraction: 0.7
+start_position_tolerance_m: 0.4
+start_yaw_tolerance_deg: 30.0
+supervised_chat_start: true
+survey_station_count: 13
+audience_turn_guard: true
+silent_candidate_run: true

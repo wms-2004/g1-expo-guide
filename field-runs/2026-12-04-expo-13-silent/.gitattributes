@@ -1,0 +1,7 @@
+.gitattributes text eol=lf
+README.md text eol=lf
+bundle/* -text whitespace=cr-at-eol
+results/* -text whitespace=cr-at-eol
+# Preserve spaces emitted by ROS in the captured console log.
+results/navigation.log -whitespace
+map-reference/* -text whitespace=cr-at-eol

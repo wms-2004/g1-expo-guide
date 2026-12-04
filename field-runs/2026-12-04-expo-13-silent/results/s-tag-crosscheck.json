@@ -1,0 +1,19 @@
+{
+  "family": "36h11",
+  "id": 1,
+  "sampled_frames": 11,
+  "detected_frames": 5,
+  "median_center_px": [
+    239.4461212158203,
+    223.48082733154297
+  ],
+  "reference_center_px": [
+    225.15035247802734,
+    223.1713924407959
+  ],
+  "center_change_px": [
+    14.295768737792969,
+    0.3094348907470703
+  ],
+  "usage": "S landmark and selection of the previously calibrated S seed; no metric camera pose injection"
+}

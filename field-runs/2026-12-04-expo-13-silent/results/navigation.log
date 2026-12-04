@@ -1,0 +1,1130 @@
+[INFO] [launch]: All log files can be found below /home/unitree/nav_ws/diagnostics/round2-closer-run-20261204-212010/ros/log/2026-12-04-13-20-13-186884-ubuntu-45
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [nav_velocity_bridge-1]: process started with pid [73]
+[INFO] [lidar_node-2]: process started with pid [75]
+[INFO] [fastlio_mapping-3]: process started with pid [77]
+[INFO] [global_localization.py-4]: process started with pid [79]
+[INFO] [transform_fusion.py-5]: process started with pid [81]
+[INFO] [nav3d_planner-6]: process started with pid [85]
+[INFO] [nav3d_waypoints-7]: process started with pid [96]
+[INFO] [nav3d_controller-8]: process started with pid [109]
+[INFO] [nav_adapter-9]: process started with pid [112]
+[INFO] [velocity_smoother-10]: process started with pid [122]
+[INFO] [lifecycle_manager-11]: process started with pid [125]
+[INFO] [velocity_gate-12]: process started with pid [127]
+[nav_velocity_bridge-1] [INFO] [1796390413.736608448] [nav_velocity_bridge]: LIVE bridge /cmd_vel_preview -> G1 SDK; disabled until /nav/enable_motion
+[velocity_smoother-10] [INFO] [1796390413.751684576] [velocity_smoother]: 
+[velocity_smoother-10] 	velocity_smoother lifecycle node launched. 
+[velocity_smoother-10] 	Waiting on external lifecycle transitions to activate
+[velocity_smoother-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-11] [INFO] [1796390413.753429920] [lifecycle_manager_nav3d]: Creating
+[lifecycle_manager-11] [INFO] [1796390413.769700480] [lifecycle_manager_nav3d]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-11] [INFO] [1796390413.778938080] [lifecycle_manager_nav3d]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796390413.780714304] [lifecycle_manager_nav3d]: [34m[1mConfiguring velocity_smoother[0m[0m
+[velocity_smoother-10] [INFO] [1796390413.784029984] [velocity_smoother]: Configuring velocity smoother
+[lifecycle_manager-11] [INFO] [1796390413.800225248] [lifecycle_manager_nav3d]: [34m[1mActivating velocity_smoother[0m[0m
+[velocity_smoother-10] [INFO] [1796390413.803112832] [velocity_smoother]: Activating
+[velocity_smoother-10] [INFO] [1796390413.804533472] [velocity_smoother]: Creating bond (velocity_smoother) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796390413.930348544] [lifecycle_manager_nav3d]: Server velocity_smoother connected with bond.
+[lifecycle_manager-11] [INFO] [1796390413.930487200] [lifecycle_manager_nav3d]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-11] [INFO] [1796390413.930512448] [lifecycle_manager_nav3d]: [34m[1mCreating bond timer...[0m[0m
+[fastlio_mapping-3] Multi thread started 
+[fastlio_mapping-3] p_pre->lidar_type 5
+[fastlio_mapping-3] ~~~~/home/unitree/nav_ws/src/FAST_LIO/ doesn't exist
+[fastlio_mapping-3] [fastlio] level_world_to_gravity: acc_up=[-0.0491316 -0.0372245  -0.998098] 摆平 176.466 deg
+[fastlio_mapping-3] [INFO] [1796390414.161138752] [fast_lio]: IMU Initial Done
+[fastlio_mapping-3] [WARN] [1796390414.161310528] [fast_lio]: No point, skip this scan!
+[fastlio_mapping-3] 
+[nav3d_controller-8] [INFO] [1796390415.756947776] [nav3d_controller]: Pure Pursuit：完整路径跟踪；局部绕行仍由规划器处理
+[nav3d_planner-6] [INFO] [1796390415.909095296] [nav3d_planner]: 载入 3D 体素图 VoxelMap(shape=(391, 458, 46), res=0.1, 占据=179811, 8.2MB)
+[nav3d_planner-6] [INFO] [1796390415.910589632] [nav3d_planner]: 机器人模型: RobotModel(footprint_radius=0.35, body_height=1.35, safety_margin=0.05, step_up=0.3, step_down=0.3, step_height_limit=0.3, support_xy_radius=0.1, support_depth=0.2, body_segments=((0.3, 0.35, 0.12), (0.35, 1.05, 0.32), (1.05, 1.35, 0.25)), foot_clearance=0.3, step_reach=0.5, edge_margin=0.1)
+[nav3d_planner-6] [INFO] [1796390415.911943744] [nav3d_planner]: 坐标/话题: map=map base=nav_base goal=/goal_pose plan=/nav3d/plan
+[nav3d_planner-6] [INFO] [1796390415.914812896] [nav3d_planner]: 点云预览范围: [-12.7 -33.4  -0.5] ~ [26.4 12.4  4.1]
+[nav3d_planner-6] [INFO] [1796390415.928764160] [nav3d_planner]: 地图已找平(原图地面倾斜 0.00°); 规划在找平系, 话题仍在 map
+[nav3d_planner-6] [INFO] [1796390416.861870400] [nav3d_planner]: 任务约束 waypoints-preview.yaml: 禁行/挖空区 57 个; 航点由任务节点管理
+[nav3d_planner-6] [INFO] [1796390417.673587872] [nav3d_planner]: 静态显示 32119 个表面格点 (0.20 m, squares); 规划仍使用 0.10 m 完整地图
+[global_localization.py-4] [INFO] [1796390418.795137824] [global_localization]: Ceiling filter: map 132008 -> 128526; height above ground 2.3m
+[global_localization.py-4] [INFO] [1796390418.914050688] [global_localization]: Loaded 53463 map points; waiting for /initialpose and synchronized FAST-LIO data
+[global_localization.py-4] [INFO] [1796390418.921481792] [global_localization]: Initial pose received: xyz=[-0.283, -1.046, 0.0]; waiting for matching input
+[global_localization.py-4] [INFO] [1796390419.573216768] [global_localization]: ICP accepted: fitness=0.929, RMSE=0.069, correction_xy=0.000 m, correction_z=0.000 m, correction_angle=0.00 deg
+[global_localization.py-4] [INFO] [1796390420.140781152] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.071, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390420.622792864] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.070, correction_xy=0.017 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390421.073941152] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.071, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390421.589589600] [global_localization]: ICP accepted: fitness=0.930, RMSE=0.069, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390422.075125664] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.070, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390422.572139424] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390423.072247808] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.069, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390423.112125184] [nav3d_planner]: 收到目标 [ -0.35 -23.85  -1.26] (frame=map)
+[nav3d_planner-6] [INFO] [1796390423.112918560] [nav3d_planner]: 连续任务：13 个航点，共用一次路径事务
+[global_localization.py-4] [INFO] [1796390423.572844640] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.071, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390424.123001600] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.070, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.16 deg
+[nav3d_planner-6] [WARN] [1796390424.152855072] [nav3d_planner]: 等待可通行路径: 正在规划连续任务的全部剩余航点
+[global_localization.py-4] [INFO] [1796390424.612344032] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.070, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390425.153577120] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.070, correction_xy=0.007 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390425.639689600] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390426.172886656] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.071, correction_xy=0.011 m, correction_z=0.000 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390426.577235168] [nav3d_planner]: 完整路径 53.95 m / 2358 点，耗时 2.43 s
+[global_localization.py-4] [INFO] [1796390426.685224352] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.069, correction_xy=0.007 m, correction_z=0.000 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390427.126266848] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.070, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390427.580334048] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.071, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390428.176496704] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390428.624690880] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390429.247777408] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.001 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390429.623570080] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.070, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390430.072389856] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390430.633156128] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.071, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390431.139404768] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390431.622125376] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.071, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390432.124461856] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.002 m, correction_z=0.000 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390432.622166208] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.002 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390433.072089568] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390433.628464608] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.069, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390434.124883296] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.071, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390434.630763872] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390435.085041344] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390435.633698240] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390436.134748704] [global_localization]: ICP accepted: fitness=0.927, RMSE=0.070, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390436.624930720] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.071, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390437.122545248] [global_localization]: ICP accepted: fitness=0.930, RMSE=0.070, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390437.647461792] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.071, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390438.122666496] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390438.623249088] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.071, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390439.122201024] [global_localization]: ICP accepted: fitness=0.929, RMSE=0.069, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390439.624252896] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.071, correction_xy=0.007 m, correction_z=0.000 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390440.183268576] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.069, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390440.575225376] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.070, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390441.122115936] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390441.576138176] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.071, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390442.078331968] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.070, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390442.581787328] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.071, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390443.073065248] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.072, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390443.572637504] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.008 m, correction_z=0.005 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390444.122074368] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.071, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390444.572027552] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.068, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390445.072224320] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.013 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390445.577827328] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390446.072124800] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.070, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390446.623361568] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.071, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390447.082012672] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390447.675327488] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.072, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.05 deg
+[nav_velocity_bridge-1] [INFO] [1796390447.866653888] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390447.871731552] [nav3d_planner]: 收到目标 [-0.28 -1.05 -1.25] (frame=map)
+[global_localization.py-4] [INFO] [1796390448.124893152] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.070, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390448.622497536] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.070, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390448.849282336] [nav3d_planner]: 完整路径 0.00 m / 1 点，耗时 0.02 s
+[global_localization.py-4] [INFO] [1796390449.223065312] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390449.624834752] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.070, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390450.078788256] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390450.581034752] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.070, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390451.076368960] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.070, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390451.687024960] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.069, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390452.077397216] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.071, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390452.574172096] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.069, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390453.072311104] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.071, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390453.574312896] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.068, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390454.073881312] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.02 deg
+[global_localization.py-4] [INFO] [1796390454.654257760] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.002 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390455.073115136] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390455.573603840] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.070, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390456.071764000] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.069, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390456.574772928] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.069, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390457.079381184] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav_velocity_bridge-1] [INFO] [1796390457.203752928] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390457.209096000] [nav3d_planner]: 收到目标 [ 3.35 -1.65 -1.25] (frame=map)
+[global_localization.py-4] [INFO] [1796390457.683322752] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.005 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390458.188019904] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.071, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390458.322838816] [nav3d_planner]: 完整路径 4.02 m / 255 点，耗时 0.11 s
+[global_localization.py-4] [INFO] [1796390458.672868544] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390459.123128352] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.070, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390459.729463968] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390460.140115232] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.072, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390460.677339104] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.072, correction_xy=0.023 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390461.128611424] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.074, correction_xy=0.007 m, correction_z=0.006 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390461.622943104] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.073, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390462.225528896] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.012 m, correction_z=0.000 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390462.724205248] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.073, correction_xy=0.014 m, correction_z=0.000 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390463.173319808] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.071, correction_xy=0.023 m, correction_z=0.000 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390463.630094496] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.071, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390464.091693056] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.069, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390464.571967296] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390465.121995808] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.01 deg
+[global_localization.py-4] [INFO] [1796390465.573532352] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.071, correction_xy=0.010 m, correction_z=0.000 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390466.072885504] [global_localization]: ICP accepted: fitness=0.912, RMSE=0.073, correction_xy=0.015 m, correction_z=0.008 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390466.621520512] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.073, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390467.072944032] [global_localization]: ICP accepted: fitness=0.911, RMSE=0.074, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390467.580696160] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.074, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390468.121980288] [global_localization]: ICP accepted: fitness=0.916, RMSE=0.073, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390468.201913120] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390468.621486528] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.071, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390469.123037664] [global_localization]: ICP accepted: fitness=0.927, RMSE=0.074, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390469.206360608] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390469.681254432] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.072, correction_xy=0.009 m, correction_z=0.004 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390470.180160800] [global_localization]: ICP accepted: fitness=0.930, RMSE=0.072, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390470.291162144] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390470.622394880] [global_localization]: ICP accepted: fitness=0.941, RMSE=0.073, correction_xy=0.006 m, correction_z=0.005 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390471.140946624] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.072, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390471.673958656] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.072, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390472.003296576] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390472.175822304] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.071, correction_xy=0.014 m, correction_z=0.004 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390472.623580704] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.070, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390473.174072928] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.072, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390473.675057696] [global_localization]: ICP accepted: fitness=0.941, RMSE=0.069, correction_xy=0.010 m, correction_z=0.004 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390474.124332800] [global_localization]: ICP accepted: fitness=0.943, RMSE=0.070, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390474.628372832] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390474.902017024] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390475.073281984] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.071, correction_xy=0.004 m, correction_z=0.004 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390475.574993952] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.072, correction_xy=0.015 m, correction_z=0.003 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390475.902575136] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390476.123025920] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.073, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390476.577034784] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.073, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390476.956376672] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390477.122408576] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.074, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390477.622362368] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390478.077786784] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.072, correction_xy=0.011 m, correction_z=0.005 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390478.575072640] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.001 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390479.077325408] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.071, correction_xy=0.010 m, correction_z=0.003 m, correction_angle=0.05 deg
+[nav3d_planner-6] [INFO] [1796390479.176461920] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390479.572871328] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390480.122675744] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390480.695351456] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390481.143690272] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.067, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390481.676704608] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.002 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390482.128326816] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390482.627705792] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390483.074998016] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.067, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390483.634055520] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.067, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390484.174375872] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.066, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390484.695208256] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.068, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390485.137829664] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390485.682917376] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390486.076373248] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.067, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390486.625018944] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.067, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390487.073903776] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.067, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390487.628915488] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.068, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390488.072987232] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390488.623878624] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.05 deg
+[nav_velocity_bridge-1] [INFO] [1796390488.701523264] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390488.706993472] [nav3d_planner]: 收到目标 [ 6.02  0.63 -1.25] (frame=map)
+[global_localization.py-4] [INFO] [1796390489.075154336] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390489.638202656] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390489.788859552] [nav3d_planner]: 完整路径 4.24 m / 210 点，耗时 0.09 s
+[nav3d_planner-6] [INFO] [1796390489.859599072] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390490.135115072] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.067, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390490.634260512] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390490.912414144] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390491.175026528] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.067, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.02 deg
+[global_localization.py-4] [INFO] [1796390491.622466912] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.066, correction_xy=0.028 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390491.975618784] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390492.134607040] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.067, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390492.623291616] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.03 deg
+[nav3d_planner-6] [INFO] [1796390493.102811712] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390493.123220352] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.067, correction_xy=0.001 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390493.693928864] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390494.172244480] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.066, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390494.214352512] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390494.623321408] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.067, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390495.172320576] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.066, correction_xy=0.015 m, correction_z=0.005 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390495.268956288] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390495.687784480] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.069, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390496.122248992] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.068, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390496.677598752] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.067, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390497.137137408] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.067, correction_xy=0.017 m, correction_z=0.004 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390497.198578592] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390497.674607392] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.068, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390498.086435040] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.066, correction_xy=0.012 m, correction_z=0.000 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390498.623913408] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.066, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390499.121847680] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.067, correction_xy=0.003 m, correction_z=0.003 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390499.175696480] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390499.621896480] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.067, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390500.122062592] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.010 m, correction_z=0.005 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390500.203070688] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390500.572243712] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.069, correction_xy=0.012 m, correction_z=0.000 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390501.087868928] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.070, correction_xy=0.012 m, correction_z=0.004 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390501.593321728] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.069, correction_xy=0.009 m, correction_z=0.005 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390502.124797728] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390502.204899776] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390502.621565632] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.071, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390503.177336608] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.021 m, correction_z=0.001 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390503.254046432] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390503.621565088] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.071, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390504.121735168] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.072, correction_xy=0.002 m, correction_z=0.007 m, correction_angle=0.22 deg
+[nav3d_planner-6] [INFO] [1796390504.303682432] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390504.675796864] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.071, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390505.174691968] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.071, correction_xy=0.003 m, correction_z=0.004 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390505.384008128] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390505.779699136] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.070, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390506.128393088] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.069, correction_xy=0.002 m, correction_z=0.004 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390506.586031648] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.067, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390507.121991008] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.065, correction_xy=0.020 m, correction_z=0.000 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390507.675932160] [global_localization]: ICP accepted: fitness=0.941, RMSE=0.066, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.25 deg
+[global_localization.py-4] [INFO] [1796390508.123319168] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.067, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390508.625204288] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.069, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.26 deg
+[global_localization.py-4] [INFO] [1796390509.123839264] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.067, correction_xy=0.006 m, correction_z=0.007 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390509.573589280] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.068, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390510.075031904] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.067, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390510.575861952] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.069, correction_xy=0.013 m, correction_z=0.008 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390511.072571456] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.069, correction_xy=0.016 m, correction_z=0.005 m, correction_angle=0.29 deg
+[global_localization.py-4] [INFO] [1796390511.572232864] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.069, correction_xy=0.006 m, correction_z=0.006 m, correction_angle=0.29 deg
+[global_localization.py-4] [INFO] [1796390512.076070304] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.068, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390512.578535104] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.069, correction_xy=0.016 m, correction_z=0.003 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390513.076571232] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.069, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390513.573961248] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.067, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.43 deg
+[global_localization.py-4] [INFO] [1796390514.072877504] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.068, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390514.681500128] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.068, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.27 deg
+[global_localization.py-4] [INFO] [1796390515.073059072] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.069, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390515.627514592] [global_localization]: ICP accepted: fitness=0.943, RMSE=0.069, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.30 deg
+[global_localization.py-4] [INFO] [1796390516.073413152] [global_localization]: ICP accepted: fitness=0.941, RMSE=0.071, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.29 deg
+[global_localization.py-4] [INFO] [1796390516.636119648] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390517.075169696] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.067, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390517.577494752] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.006 m, correction_z=0.005 m, correction_angle=0.27 deg
+[global_localization.py-4] [INFO] [1796390518.126381408] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390518.633449472] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.067, correction_xy=0.002 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390519.131978976] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.067, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390519.629208608] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.067, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav_velocity_bridge-1] [INFO] [1796390519.801963808] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390519.810413472] [nav3d_planner]: 收到目标 [ 9.15 -1.15 -1.25] (frame=map)
+[global_localization.py-4] [INFO] [1796390520.074333920] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390520.573540544] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.003 m, correction_z=0.003 m, correction_angle=0.20 deg
+[nav3d_planner-6] [INFO] [1796390520.762300000] [nav3d_planner]: 完整路径 3.96 m / 165 点，耗时 0.08 s
+[nav3d_planner-6] [INFO] [1796390521.003571104] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390521.126722432] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.067, correction_xy=0.003 m, correction_z=0.003 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390521.571670080] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.065, correction_xy=0.013 m, correction_z=0.003 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390522.072173184] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.065, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.05 deg
+[nav3d_planner-6] [INFO] [1796390522.273779680] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390522.572135904] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.065, correction_xy=0.009 m, correction_z=0.006 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390523.072104160] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.065, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.23 deg
+[nav3d_planner-6] [INFO] [1796390523.304478304] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390523.632560704] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.064, correction_xy=0.001 m, correction_z=0.001 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390524.071770144] [global_localization]: ICP accepted: fitness=0.971, RMSE=0.066, correction_xy=0.010 m, correction_z=0.000 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390524.624267584] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.065, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390525.140855072] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.065, correction_xy=0.004 m, correction_z=0.007 m, correction_angle=0.24 deg
+[nav3d_planner-6] [INFO] [1796390525.224960576] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390525.674911680] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.067, correction_xy=0.007 m, correction_z=0.000 m, correction_angle=0.33 deg
+[global_localization.py-4] [INFO] [1796390526.125499360] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.067, correction_xy=0.014 m, correction_z=0.003 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390526.623248480] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.066, correction_xy=0.019 m, correction_z=0.007 m, correction_angle=0.35 deg
+[global_localization.py-4] [INFO] [1796390527.138681792] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.021 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390527.203856096] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390527.625225952] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.067, correction_xy=0.008 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390528.133900608] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.018 m, correction_z=0.003 m, correction_angle=0.28 deg
+[nav3d_planner-6] [INFO] [1796390528.214866624] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390528.623241728] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.068, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390529.226767168] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390529.257280512] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390529.674364448] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.008 m, correction_z=0.004 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390530.121895872] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.068, correction_xy=0.015 m, correction_z=0.004 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390530.304181440] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390530.681558656] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.067, correction_xy=0.006 m, correction_z=0.005 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390531.128044384] [global_localization]: ICP accepted: fitness=0.972, RMSE=0.068, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390531.307782432] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390531.572905248] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.068, correction_xy=0.005 m, correction_z=0.005 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390532.121747808] [global_localization]: ICP accepted: fitness=0.974, RMSE=0.068, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390532.363720064] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390532.623196512] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.068, correction_xy=0.002 m, correction_z=0.006 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390533.121703168] [global_localization]: ICP accepted: fitness=0.972, RMSE=0.067, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390533.442966912] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390533.621856000] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.068, correction_xy=0.005 m, correction_z=0.005 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390534.123431872] [global_localization]: ICP accepted: fitness=0.974, RMSE=0.067, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390534.573262080] [global_localization]: ICP accepted: fitness=0.971, RMSE=0.068, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390535.122640160] [global_localization]: ICP accepted: fitness=0.980, RMSE=0.068, correction_xy=0.017 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390535.403397056] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390535.622226720] [global_localization]: ICP accepted: fitness=0.976, RMSE=0.067, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390536.122181696] [global_localization]: ICP accepted: fitness=0.982, RMSE=0.068, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390536.786867872] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.069, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390537.134984480] [global_localization]: ICP accepted: fitness=0.973, RMSE=0.070, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390537.634970048] [global_localization]: ICP accepted: fitness=0.971, RMSE=0.070, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390538.123484192] [global_localization]: ICP accepted: fitness=0.974, RMSE=0.068, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390538.678891456] [global_localization]: ICP accepted: fitness=0.973, RMSE=0.069, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390539.178562720] [global_localization]: ICP accepted: fitness=0.976, RMSE=0.069, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390539.572156736] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.068, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390540.125453696] [global_localization]: ICP accepted: fitness=0.972, RMSE=0.068, correction_xy=0.002 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390540.674689952] [global_localization]: ICP accepted: fitness=0.974, RMSE=0.068, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390541.072846816] [global_localization]: ICP accepted: fitness=0.972, RMSE=0.068, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390541.625017952] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.067, correction_xy=0.004 m, correction_z=0.004 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390542.172364064] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.068, correction_xy=0.010 m, correction_z=0.004 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390542.673787392] [global_localization]: ICP accepted: fitness=0.972, RMSE=0.067, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390543.124522336] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.067, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390543.675086464] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.067, correction_xy=0.015 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390544.072525280] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.068, correction_xy=0.003 m, correction_z=0.003 m, correction_angle=0.12 deg
+[nav_velocity_bridge-1] [INFO] [1796390544.102104800] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390544.110554272] [nav3d_planner]: 收到目标 [13.15 -4.55 -1.31] (frame=map)
+[global_localization.py-4] [INFO] [1796390544.576757408] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.068, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390545.122786528] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.067, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390545.136500768] [nav3d_planner]: 完整路径 5.51 m / 229 点，耗时 0.12 s
+[nav3d_planner-6] [INFO] [1796390545.220681184] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390545.584169856] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.069, correction_xy=0.015 m, correction_z=0.007 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390546.171998912] [global_localization]: ICP accepted: fitness=0.977, RMSE=0.067, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390546.254156096] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390546.672195008] [global_localization]: ICP accepted: fitness=0.976, RMSE=0.068, correction_xy=0.012 m, correction_z=0.005 m, correction_angle=0.30 deg
+[global_localization.py-4] [INFO] [1796390547.126177536] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.069, correction_xy=0.010 m, correction_z=0.007 m, correction_angle=0.20 deg
+[nav3d_planner-6] [INFO] [1796390547.282485856] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390547.572955168] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390548.132672160] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.003 m, correction_z=0.005 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390548.457587264] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390548.637368064] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390549.232758208] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.070, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390549.605052928] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390549.627131168] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390550.130511232] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.071, correction_xy=0.003 m, correction_z=0.005 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390550.573149984] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.071, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.26 deg
+[nav3d_planner-6] [INFO] [1796390550.653937472] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390551.121953312] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390551.675741376] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.070, correction_xy=0.012 m, correction_z=0.004 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390552.124385696] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.011 m, correction_z=0.000 m, correction_angle=0.24 deg
+[nav3d_planner-6] [INFO] [1796390552.585987808] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390552.640945472] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.070, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390553.222642880] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.010 m, correction_z=0.005 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390553.674588416] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.024 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390554.123030720] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.069, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390554.558640768] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390554.622585536] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.070, correction_xy=0.016 m, correction_z=0.005 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390555.128039360] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.008 m, correction_z=0.004 m, correction_angle=0.05 deg
+[nav3d_planner-6] [INFO] [1796390555.603700768] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390555.630870528] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.070, correction_xy=0.010 m, correction_z=0.000 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390556.128964416] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.071, correction_xy=0.015 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390556.624869696] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.070, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390556.660796416] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390557.122590912] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.071, correction_xy=0.011 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390557.634095168] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.071, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390557.797703904] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390558.126522912] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.071, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390558.623885376] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.069, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390559.123164352] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.072, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390559.682747008] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.069, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390559.804163168] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390560.173963328] [global_localization]: ICP accepted: fitness=0.971, RMSE=0.067, correction_xy=0.013 m, correction_z=0.000 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390560.629034656] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.070, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390560.812936224] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390561.172732032] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390561.683086080] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.071, correction_xy=0.016 m, correction_z=0.004 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390561.860068128] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390562.141881120] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.021 m, correction_z=0.007 m, correction_angle=0.27 deg
+[global_localization.py-4] [INFO] [1796390562.624205760] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.070, correction_xy=0.022 m, correction_z=0.003 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390563.129031232] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390563.681474464] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390563.886597280] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390564.126232768] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.007 m, correction_z=0.007 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390564.676919936] [global_localization]: ICP accepted: fitness=0.973, RMSE=0.068, correction_xy=0.015 m, correction_z=0.004 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390564.903896928] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390565.175388288] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.069, correction_xy=0.002 m, correction_z=0.000 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390565.673543584] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.069, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390566.121971520] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.04 deg
+[nav3d_planner-6] [INFO] [1796390566.604003680] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390566.622961536] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.069, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390567.122513376] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.010 m, correction_z=0.003 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390567.625285184] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390567.657329664] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390568.122804096] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390568.621576800] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.017 m, correction_z=0.004 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390568.715088736] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390569.074520768] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.068, correction_xy=0.014 m, correction_z=0.004 m, correction_angle=0.25 deg
+[global_localization.py-4] [INFO] [1796390569.630756960] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.019 m, correction_z=0.000 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390569.775295936] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390570.121787040] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.020 m, correction_z=0.003 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390570.623370144] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390571.174688768] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.010 m, correction_z=0.004 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390571.575719584] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.070, correction_xy=0.014 m, correction_z=0.000 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390572.130085344] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390572.632862848] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390573.131890016] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390573.625185440] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.016 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390574.173521344] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390574.680832576] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.011 m, correction_z=0.006 m, correction_angle=0.30 deg
+[global_localization.py-4] [INFO] [1796390575.121673152] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.25 deg
+[global_localization.py-4] [INFO] [1796390575.572260768] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.068, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390576.128385088] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.069, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390576.689829984] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.068, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390577.071545664] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390577.571846912] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.002 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390578.129318912] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.12 deg
+[nav_velocity_bridge-1] [INFO] [1796390578.553165888] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390578.557769952] [nav3d_planner]: 收到目标 [17.15 -8.15 -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390578.571884736] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.069, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390579.186527456] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.007 m, correction_z=0.000 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390579.602802912] [nav3d_planner]: 完整路径 5.48 m / 233 点，耗时 0.12 s
+[global_localization.py-4] [INFO] [1796390579.622502784] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.010 m, correction_z=0.003 m, correction_angle=0.20 deg
+[nav3d_planner-6] [INFO] [1796390579.665500640] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390580.073544384] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.011 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390580.627863008] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.068, correction_xy=0.001 m, correction_z=0.002 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390580.704397792] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390581.129838368] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.067, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390581.674013792] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.067, correction_xy=0.014 m, correction_z=0.000 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390582.058432448] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390582.174039232] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.068, correction_xy=0.010 m, correction_z=0.004 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390582.672147744] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390583.177846784] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.067, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.03 deg
+[nav3d_planner-6] [INFO] [1796390583.262310560] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390583.722986080] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.068, correction_xy=0.028 m, correction_z=0.005 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390584.224611808] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.007 m, correction_z=0.000 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390584.672367136] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.013 m, correction_z=0.003 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390585.104787616] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390585.128048480] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390585.725933024] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390586.172998784] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.010 m, correction_z=0.003 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390586.281633632] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390586.678512160] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390587.190794656] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.016 m, correction_z=0.004 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390587.628515520] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390588.121820064] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.070, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.04 deg
+[nav3d_planner-6] [INFO] [1796390588.161196192] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390588.621914144] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.017 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390589.136872832] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.019 m, correction_z=0.000 m, correction_angle=0.02 deg
+[nav3d_planner-6] [INFO] [1796390589.402315008] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390589.650358528] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.026 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390590.122317344] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390590.675319904] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.068, correction_xy=0.010 m, correction_z=0.005 m, correction_angle=0.24 deg
+[nav3d_planner-6] [INFO] [1796390591.004312960] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390591.125750304] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.069, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390591.621590944] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.069, correction_xy=0.020 m, correction_z=0.003 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390592.121993760] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.068, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390592.234021696] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390592.624233920] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.012 m, correction_z=0.004 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390593.130168096] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.025 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390593.675105376] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.069, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390594.121725376] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390594.155664544] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390594.678776736] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.071, correction_xy=0.021 m, correction_z=0.006 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390595.224989184] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.018 m, correction_z=0.001 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390595.276960640] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390595.681366880] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390596.177931136] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.017 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390596.677432032] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.007 m, correction_z=0.006 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390597.206990240] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390597.208704672] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.070, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390597.677934336] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.070, correction_xy=0.005 m, correction_z=0.004 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390598.124011808] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.008 m, correction_z=0.004 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390598.230237696] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390598.641415328] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.015 m, correction_z=0.003 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390599.131808736] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.018 m, correction_z=0.001 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390599.251111872] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390599.674847040] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.069, correction_xy=0.005 m, correction_z=0.005 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390600.074211264] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390600.252868160] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390600.683459648] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.015 m, correction_z=0.004 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390601.083038976] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.068, correction_xy=0.001 m, correction_z=0.001 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390601.309842752] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390601.623362560] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390602.074807616] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.068, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390602.316878336] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390602.626173280] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.068, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390603.171802976] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.068, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390603.491633600] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390603.624698400] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390604.072547040] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390604.638509472] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.008 m, correction_z=0.010 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390605.134447872] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.070, correction_xy=0.005 m, correction_z=0.006 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390605.671982720] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.071, correction_xy=0.012 m, correction_z=0.008 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390606.174714944] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.070, correction_xy=0.019 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390606.625161536] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.070, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390607.130481344] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.069, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390607.672210272] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390608.129707680] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390608.623213216] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.070, correction_xy=0.012 m, correction_z=0.000 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390609.140005504] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.070, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390609.574911744] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.018 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390610.196305376] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.070, correction_xy=0.020 m, correction_z=0.003 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390610.622806368] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.070, correction_xy=0.017 m, correction_z=0.000 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390611.122344832] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.070, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390611.622092480] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.071, correction_xy=0.009 m, correction_z=0.005 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390612.122959936] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.069, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390612.623985824] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.17 deg
+[nav_velocity_bridge-1] [INFO] [1796390613.001711488] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390613.005740128] [nav3d_planner]: 收到目标 [ 19.37 -10.93  -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390613.122281984] [global_localization]: ICP accepted: fitness=0.943, RMSE=0.070, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390613.622758144] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.071, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.07 deg
+[nav3d_planner-6] [INFO] [1796390613.997736000] [nav3d_planner]: 完整路径 4.16 m / 175 点，耗时 0.10 s
+[nav3d_planner-6] [INFO] [1796390614.062320224] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390614.125776448] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.069, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390614.626501792] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390615.102832832] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390615.128729184] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390615.673347808] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390616.192953376] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390616.198222208] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390616.623912800] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.024 m, correction_z=0.001 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390617.123082048] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.069, correction_xy=0.027 m, correction_z=0.001 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390617.302918592] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390617.673719296] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.032 m, correction_z=0.001 m, correction_angle=0.35 deg
+[global_localization.py-4] [INFO] [1796390618.123703552] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390618.476516480] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390618.724869504] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.069, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390619.125108576] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390619.739615424] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.070, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390620.122626720] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.069, correction_xy=0.027 m, correction_z=0.001 m, correction_angle=0.22 deg
+[nav3d_planner-6] [INFO] [1796390620.469441600] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390620.672770368] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.031 m, correction_z=0.000 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390621.085364032] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.070, correction_xy=0.012 m, correction_z=0.005 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390621.493472352] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390621.622074400] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.020 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390622.098840192] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.072, correction_xy=0.022 m, correction_z=0.000 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390622.572526720] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.069, correction_xy=0.013 m, correction_z=0.004 m, correction_angle=0.05 deg
+[nav3d_planner-6] [INFO] [1796390622.605202560] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390623.095567264] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.049 m, correction_z=0.002 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390623.623883168] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.070, correction_xy=0.029 m, correction_z=0.008 m, correction_angle=0.24 deg
+[nav3d_planner-6] [INFO] [1796390623.689095712] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390624.121686944] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.069, correction_xy=0.024 m, correction_z=0.006 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390624.573759552] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.069, correction_xy=0.019 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390625.122382752] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.010 m, correction_z=0.000 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390625.621392160] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.071, correction_xy=0.017 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390626.010132928] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390626.082555296] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.003 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390626.625020128] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.044 m, correction_z=0.001 m, correction_angle=0.39 deg
+[global_localization.py-4] [INFO] [1796390627.177500576] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.042 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390627.623783488] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.070, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390628.175372416] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.070, correction_xy=0.026 m, correction_z=0.001 m, correction_angle=0.26 deg
+[nav3d_planner-6] [INFO] [1796390628.179847456] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390628.676976448] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.069, correction_xy=0.056 m, correction_z=0.003 m, correction_angle=0.32 deg
+[global_localization.py-4] [INFO] [1796390629.181660800] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.049 m, correction_z=0.003 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390629.650224352] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.068, correction_xy=0.034 m, correction_z=0.003 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390630.122932800] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.036 m, correction_z=0.006 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390630.255667616] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390630.693212032] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.071, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390631.126990144] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.069, correction_xy=0.002 m, correction_z=0.000 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390631.629277216] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.071, correction_xy=0.026 m, correction_z=0.000 m, correction_angle=0.26 deg
+[global_localization.py-4] [INFO] [1796390632.128992928] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.041 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390632.634416160] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.019 m, correction_z=0.002 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390633.181588448] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.023 m, correction_z=0.001 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390633.572815072] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.028 m, correction_z=0.001 m, correction_angle=0.31 deg
+[global_localization.py-4] [INFO] [1796390634.072122432] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.029 m, correction_z=0.000 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390634.571864192] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.070, correction_xy=0.014 m, correction_z=0.003 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390635.072105248] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.024 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390635.574537632] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.20 deg
+[nav3d_planner-6] [INFO] [1796390635.663088160] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390636.072047136] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.070, correction_xy=0.030 m, correction_z=0.004 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390636.573299776] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.014 m, correction_z=0.006 m, correction_angle=0.26 deg
+[global_localization.py-4] [INFO] [1796390637.130427232] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.036 m, correction_z=0.007 m, correction_angle=0.27 deg
+[global_localization.py-4] [INFO] [1796390637.632868864] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.070, correction_xy=0.021 m, correction_z=0.004 m, correction_angle=0.27 deg
+[global_localization.py-4] [INFO] [1796390638.133156672] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.071, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390638.679978656] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390639.124820768] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.071, correction_xy=0.018 m, correction_z=0.006 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390639.625917280] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.069, correction_xy=0.020 m, correction_z=0.000 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390640.075382496] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.070, correction_xy=0.020 m, correction_z=0.000 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390640.627666208] [global_localization]: ICP accepted: fitness=0.973, RMSE=0.070, correction_xy=0.018 m, correction_z=0.003 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390641.124083648] [global_localization]: ICP accepted: fitness=0.971, RMSE=0.069, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390641.675935424] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.070, correction_xy=0.046 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390642.148118272] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.070, correction_xy=0.025 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390642.634274720] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.069, correction_xy=0.028 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390643.126294112] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.071, correction_xy=0.022 m, correction_z=0.000 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390643.627557856] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390644.128731520] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.034 m, correction_z=0.002 m, correction_angle=0.26 deg
+[global_localization.py-4] [INFO] [1796390644.622005248] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.071, correction_xy=0.027 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390645.125459520] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.070, correction_xy=0.027 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390645.621683296] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.018 m, correction_z=0.003 m, correction_angle=0.13 deg
+[nav_velocity_bridge-1] [INFO] [1796390645.961017248] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390645.977469024] [nav3d_planner]: 收到目标 [ 16.75 -13.55  -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390646.123767136] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.071, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390646.628868448] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.009 m, correction_z=0.004 m, correction_angle=0.21 deg
+[nav3d_planner-6] [INFO] [1796390646.926355584] [nav3d_planner]: 完整路径 3.79 m / 158 点，耗时 0.07 s
+[global_localization.py-4] [INFO] [1796390647.121941664] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.070, correction_xy=0.039 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390647.622172800] [global_localization]: ICP accepted: fitness=0.974, RMSE=0.068, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390648.105584320] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390648.122330944] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.071, correction_xy=0.040 m, correction_z=0.006 m, correction_angle=0.37 deg
+[global_localization.py-4] [INFO] [1796390648.621666080] [global_localization]: ICP accepted: fitness=0.979, RMSE=0.069, correction_xy=0.018 m, correction_z=0.000 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390649.122250528] [global_localization]: ICP accepted: fitness=0.974, RMSE=0.069, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390649.403950016] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390649.623942144] [global_localization]: ICP accepted: fitness=0.976, RMSE=0.069, correction_xy=0.006 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390650.122032192] [global_localization]: ICP accepted: fitness=0.973, RMSE=0.069, correction_xy=0.009 m, correction_z=0.008 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390650.622660192] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.069, correction_xy=0.023 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390651.078612960] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.070, correction_xy=0.021 m, correction_z=0.003 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390651.425390752] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390651.672844832] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.027 m, correction_z=0.003 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390652.174175168] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.071, correction_xy=0.010 m, correction_z=0.003 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390652.630513984] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.072, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390653.198250784] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.070, correction_xy=0.041 m, correction_z=0.001 m, correction_angle=0.31 deg
+[global_localization.py-4] [INFO] [1796390653.677316416] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.072, correction_xy=0.006 m, correction_z=0.005 m, correction_angle=0.28 deg
+[global_localization.py-4] [INFO] [1796390654.172268736] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.015 m, correction_z=0.002 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390654.421025984] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390654.674599008] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.070, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390655.130723904] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.071, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.29 deg
+[nav3d_planner-6] [INFO] [1796390655.460787584] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390655.672122112] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.072, correction_xy=0.024 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390656.121544928] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.068, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390656.622777120] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.070, correction_xy=0.010 m, correction_z=0.005 m, correction_angle=0.23 deg
+[nav3d_planner-6] [INFO] [1796390656.640672544] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390657.121942112] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.068, correction_xy=0.005 m, correction_z=0.005 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390657.625623264] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.010 m, correction_z=0.009 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390658.128761696] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.069, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390658.402807616] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390658.679954624] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.068, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390659.127281696] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390659.409036992] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390659.672975008] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.008 m, correction_z=0.006 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390660.073143136] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.068, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.19 deg
+[nav3d_planner-6] [INFO] [1796390660.462594560] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390660.623510208] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390661.124351872] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.009 m, correction_z=0.005 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390661.465025120] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390661.681064224] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.014 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390662.279075648] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.068, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390662.674720768] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.067, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390663.132958816] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.068, correction_xy=0.024 m, correction_z=0.003 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390663.627870880] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.071, correction_xy=0.006 m, correction_z=0.009 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390664.128033952] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.068, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390664.675962368] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.032 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390665.130869440] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.067, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390665.683686752] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390666.146388256] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.067, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390666.573169728] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.006 m, correction_z=0.003 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390667.132553024] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390667.626149440] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.016 m, correction_z=0.003 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390668.124766560] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390668.572017824] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390669.130439104] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.070, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390669.627260608] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.12 deg
+[nav_velocity_bridge-1] [INFO] [1796390670.101870816] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390670.106956992] [nav3d_planner]: 收到目标 [ 13.25 -17.35  -1.25] (frame=map)
+[global_localization.py-4] [INFO] [1796390670.126143936] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.068, correction_xy=0.002 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390670.571768896] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390671.150670848] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390671.177893792] [nav3d_planner]: 完整路径 5.44 m / 224 点，耗时 0.15 s
+[nav3d_planner-6] [INFO] [1796390671.458262720] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390671.635824960] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390672.125388704] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390672.584579648] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390672.688446112] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.018 m, correction_z=0.003 m, correction_angle=0.02 deg
+[global_localization.py-4] [INFO] [1796390673.178279328] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.017 m, correction_z=0.003 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390673.728013792] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.012 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390674.175180384] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.067, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390674.573810592] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390674.624797152] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.070, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390675.132697408] [global_localization]: ICP accepted: fitness=0.970, RMSE=0.068, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.20 deg
+[nav3d_planner-6] [INFO] [1796390675.638047104] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390675.731838720] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390676.140087072] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.070, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390676.639537984] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390676.662119328] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390677.174770816] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390677.673982144] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.068, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390677.899387104] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390678.143058272] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.068, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390678.686795712] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.068, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390679.124019296] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.066, correction_xy=0.014 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390679.624197888] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.067, correction_xy=0.015 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390680.122522400] [global_localization]: ICP accepted: fitness=0.969, RMSE=0.069, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390680.401370144] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390680.622542656] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.068, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390681.122445536] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.069, correction_xy=0.009 m, correction_z=0.007 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390681.603927968] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390681.628313056] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.068, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390682.124757920] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.002 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390682.621402496] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.070, correction_xy=0.016 m, correction_z=0.001 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390682.658541888] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390683.173880160] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.001 m, correction_z=0.004 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390683.622168768] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390683.815718464] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390684.189700352] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.010 m, correction_z=0.000 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390684.625453728] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390685.174352832] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.017 m, correction_z=0.000 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390685.643901728] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.068, correction_xy=0.018 m, correction_z=0.006 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390686.189733376] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.005 m, correction_z=0.004 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390686.605446304] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390686.680143936] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.068, correction_xy=0.005 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390687.222828640] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.002 m, correction_z=0.007 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390687.662278336] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390687.672334336] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.068, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390688.173181184] [global_localization]: ICP accepted: fitness=0.966, RMSE=0.067, correction_xy=0.014 m, correction_z=0.005 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390688.683636352] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.012 m, correction_z=0.005 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390688.704521728] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390689.227652160] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.070, correction_xy=0.014 m, correction_z=0.000 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390689.675299552] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390689.841495168] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390690.183577824] [global_localization]: ICP accepted: fitness=0.968, RMSE=0.069, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390690.625389632] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.071, correction_xy=0.013 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390691.074793184] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.015 m, correction_z=0.005 m, correction_angle=0.29 deg
+[global_localization.py-4] [INFO] [1796390691.576018272] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.070, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.07 deg
+[nav3d_planner-6] [INFO] [1796390691.753515648] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390692.124129024] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390692.573205376] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390692.822610752] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390693.125237120] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.017 m, correction_z=0.006 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390693.624473664] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.002 m, correction_z=0.004 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390693.860879904] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390694.073031392] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390694.573804064] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.004 m, correction_z=0.003 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390695.073029440] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390695.621964384] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.069, correction_xy=0.012 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390696.132630688] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.069, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390696.632742432] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.070, correction_xy=0.021 m, correction_z=0.001 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390697.131031264] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.070, correction_xy=0.015 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390697.629592544] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390698.123719072] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.072, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390698.628147392] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.002 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390699.132909248] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.004 m, correction_z=0.003 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390699.623395424] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.070, correction_xy=0.011 m, correction_z=0.005 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390700.074564288] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.071, correction_xy=0.001 m, correction_z=0.003 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390700.681747328] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.015 m, correction_z=0.005 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390701.182275808] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.006 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390701.622725920] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390702.122723424] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390702.572504128] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.071, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390703.122342464] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.005 m, correction_z=0.004 m, correction_angle=0.12 deg
+[nav_velocity_bridge-1] [INFO] [1796390703.402748032] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390703.408021344] [nav3d_planner]: 收到目标 [  9.55 -21.25  -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390703.630265664] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390704.121814176] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390704.482672960] [nav3d_planner]: 完整路径 5.63 m / 232 点，耗时 0.13 s
+[global_localization.py-4] [INFO] [1796390704.621977216] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390704.800623264] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390705.122572448] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.071, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390705.725323072] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.071, correction_xy=0.013 m, correction_z=0.000 m, correction_angle=0.04 deg
+[nav3d_planner-6] [INFO] [1796390705.832019200] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390706.126714400] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.019 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390706.674272704] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.070, correction_xy=0.012 m, correction_z=0.000 m, correction_angle=0.21 deg
+[nav3d_planner-6] [INFO] [1796390706.852696288] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390707.225371136] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390707.722940064] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.03 deg
+[nav3d_planner-6] [INFO] [1796390707.853629024] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390708.174047488] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390708.627566464] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390708.929490656] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390709.173407840] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.070, correction_xy=0.003 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390709.673879424] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.011 m, correction_z=0.000 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390710.240880768] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390710.624821728] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.068, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390710.902754048] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390711.180981024] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.001 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390711.679359904] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.005 m, correction_z=0.000 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390711.915988256] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390712.187489824] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390712.675280384] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.070, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390712.952906496] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390713.334974176] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.015 m, correction_z=0.007 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390713.621564800] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390714.143234560] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390714.173895776] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.070, correction_xy=0.010 m, correction_z=0.006 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390714.579508864] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.071, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390715.121586944] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.26 deg
+[global_localization.py-4] [INFO] [1796390715.675146784] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.03 deg
+[nav3d_planner-6] [INFO] [1796390716.009426752] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390716.175950400] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.005 m, correction_z=0.006 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390716.622130496] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390717.122771424] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.009 m, correction_z=0.006 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390717.623036544] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.018 m, correction_z=0.000 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390717.913708960] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390718.201928640] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390718.675236128] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.004 m, correction_z=0.003 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390718.957417184] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390719.173183008] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390719.673821952] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390720.173135296] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390720.179562848] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.004 m, correction_z=0.006 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390720.674189984] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.002 m, correction_z=0.007 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390721.122307424] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390721.679616224] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.069, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.19 deg
+[nav3d_planner-6] [INFO] [1796390722.018800160] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390722.123623552] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.018 m, correction_z=0.004 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390722.675485120] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.068, correction_xy=0.025 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390723.231892896] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.016 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390723.687059008] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.023 m, correction_z=0.002 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390723.917818848] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390724.180383008] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.023 m, correction_z=0.004 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390724.622727744] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.069, correction_xy=0.010 m, correction_z=0.006 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390724.957015904] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390725.178099360] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390725.572923872] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.068, correction_xy=0.002 m, correction_z=0.005 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390726.127997984] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.070, correction_xy=0.012 m, correction_z=0.006 m, correction_angle=0.21 deg
+[nav3d_planner-6] [INFO] [1796390726.169609088] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390726.633097856] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.068, correction_xy=0.019 m, correction_z=0.001 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390727.125708256] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390727.733413120] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.067, correction_xy=0.022 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390728.071359712] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.069, correction_xy=0.013 m, correction_z=0.005 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390728.153276832] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390728.622456352] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.068, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390729.121939840] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.02 deg
+[nav3d_planner-6] [INFO] [1796390729.167060736] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390729.623271104] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.068, correction_xy=0.006 m, correction_z=0.005 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390730.125142400] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.022 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390730.641011680] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.068, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390731.123842624] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.069, correction_xy=0.013 m, correction_z=0.000 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390731.722083040] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.021 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390732.122398016] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.014 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390732.631277568] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390733.123425184] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.068, correction_xy=0.005 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390733.623158176] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390734.180005760] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.002 m, correction_z=0.004 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390734.622499840] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390735.124671520] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390735.628677024] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390736.123227328] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390736.622041440] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.069, correction_xy=0.005 m, correction_z=0.000 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390737.123148032] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.068, correction_xy=0.011 m, correction_z=0.005 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390737.622285632] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.05 deg
+[nav_velocity_bridge-1] [INFO] [1796390737.853747328] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390737.856137120] [nav3d_planner]: 收到目标 [  5.95 -25.15  -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390738.123617248] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.009 m, correction_z=0.001 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390738.623303584] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.013 m, correction_z=0.000 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390738.909941152] [nav3d_planner]: 完整路径 5.54 m / 229 点，耗时 0.12 s
+[global_localization.py-4] [INFO] [1796390739.122050272] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390739.200558592] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390739.623719872] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.024 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390740.124764000] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390740.299384576] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390740.626256992] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390741.072711200] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.068, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390741.304133536] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390741.779240480] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.068, correction_xy=0.008 m, correction_z=0.005 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390742.174420288] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.068, correction_xy=0.009 m, correction_z=0.007 m, correction_angle=0.18 deg
+[nav3d_planner-6] [INFO] [1796390742.308998432] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390742.778597280] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.067, correction_xy=0.012 m, correction_z=0.008 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390743.127855712] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.068, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390743.367696832] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390743.687136608] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.068, correction_xy=0.013 m, correction_z=0.003 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390744.189148992] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.069, correction_xy=0.019 m, correction_z=0.002 m, correction_angle=0.20 deg
+[nav3d_planner-6] [INFO] [1796390744.402599840] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390744.680831936] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.067, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390745.122432096] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.069, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390745.568399424] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390745.687356064] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.068, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390746.072109120] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.068, correction_xy=0.017 m, correction_z=0.002 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390746.631004704] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390747.181189280] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.067, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390747.311050976] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390747.683165696] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.068, correction_xy=0.017 m, correction_z=0.002 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390748.074401984] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.067, correction_xy=0.008 m, correction_z=0.003 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390748.353403424] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390748.622558784] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.006 m, correction_z=0.004 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390749.078416192] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.068, correction_xy=0.003 m, correction_z=0.005 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390749.571852800] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.066, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390750.075276384] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.067, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390750.304468064] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390750.579408896] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.067, correction_xy=0.019 m, correction_z=0.004 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390751.172408416] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.067, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390751.308632800] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390751.625846240] [global_localization]: ICP accepted: fitness=0.943, RMSE=0.068, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390752.122648672] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.066, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390752.353212352] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390752.621699776] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.069, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390753.134685792] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.069, correction_xy=0.001 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390753.358777120] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390753.678371232] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.068, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390754.080762816] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.068, correction_xy=0.018 m, correction_z=0.005 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390754.637957920] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.068, correction_xy=0.005 m, correction_z=0.000 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390754.650628288] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390755.182541792] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.068, correction_xy=0.029 m, correction_z=0.000 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390755.629901024] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.068, correction_xy=0.011 m, correction_z=0.004 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390756.224715520] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.068, correction_xy=0.008 m, correction_z=0.004 m, correction_angle=0.12 deg
+[nav3d_planner-6] [INFO] [1796390756.468867232] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390756.674967424] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.068, correction_xy=0.007 m, correction_z=0.008 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390757.172712704] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.069, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390757.607998304] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390757.672860064] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.069, correction_xy=0.005 m, correction_z=0.007 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390758.128671008] [global_localization]: ICP accepted: fitness=0.941, RMSE=0.067, correction_xy=0.028 m, correction_z=0.004 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390758.672249536] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.067, correction_xy=0.008 m, correction_z=0.004 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390759.127126208] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.067, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390759.575194880] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.069, correction_xy=0.016 m, correction_z=0.000 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390759.604245696] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390760.125519776] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.070, correction_xy=0.019 m, correction_z=0.001 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390760.627547328] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390761.122719648] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.009 m, correction_z=0.005 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390761.622592416] [global_localization]: ICP accepted: fitness=0.930, RMSE=0.069, correction_xy=0.003 m, correction_z=0.007 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390762.174645088] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.069, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.22 deg
+[nav3d_planner-6] [INFO] [1796390762.459084640] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390762.673733760] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.028 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390763.127889568] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.069, correction_xy=0.018 m, correction_z=0.000 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390763.580436992] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390763.621746176] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390764.075977120] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.069, correction_xy=0.013 m, correction_z=0.008 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390764.624648128] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.009 m, correction_z=0.004 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390765.122169184] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.016 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390765.681500384] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.070, correction_xy=0.012 m, correction_z=0.005 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390766.142899904] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.070, correction_xy=0.005 m, correction_z=0.004 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390766.622671040] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.068, correction_xy=0.017 m, correction_z=0.000 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390767.175140864] [global_localization]: ICP accepted: fitness=0.936, RMSE=0.069, correction_xy=0.021 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390767.637145472] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.069, correction_xy=0.009 m, correction_z=0.005 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390768.128101952] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.069, correction_xy=0.013 m, correction_z=0.001 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390768.625455680] [global_localization]: ICP accepted: fitness=0.929, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390769.124203040] [global_localization]: ICP accepted: fitness=0.934, RMSE=0.069, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390769.622418304] [global_localization]: ICP accepted: fitness=0.928, RMSE=0.069, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390770.122178208] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.070, correction_xy=0.016 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390770.621615424] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390771.126802464] [global_localization]: ICP accepted: fitness=0.930, RMSE=0.069, correction_xy=0.019 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390771.572750816] [global_localization]: ICP accepted: fitness=0.927, RMSE=0.071, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390772.124330496] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.071, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.11 deg
+[nav_velocity_bridge-1] [INFO] [1796390772.301183200] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390772.307117888] [nav3d_planner]: 收到目标 [  3.83 -26.91  -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390772.621334304] [global_localization]: ICP accepted: fitness=0.925, RMSE=0.069, correction_xy=0.018 m, correction_z=0.001 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390773.124383424] [global_localization]: ICP accepted: fitness=0.931, RMSE=0.069, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.09 deg
+[nav3d_planner-6] [INFO] [1796390773.282401056] [nav3d_planner]: 完整路径 3.39 m / 146 点，耗时 0.07 s
+[nav3d_planner-6] [INFO] [1796390773.404347136] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390773.621372192] [global_localization]: ICP accepted: fitness=0.930, RMSE=0.069, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390774.121851744] [global_localization]: ICP accepted: fitness=0.929, RMSE=0.069, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.13 deg
+[nav3d_planner-6] [INFO] [1796390774.457922304] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390774.673425056] [global_localization]: ICP accepted: fitness=0.933, RMSE=0.069, correction_xy=0.008 m, correction_z=0.007 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390775.121346080] [global_localization]: ICP accepted: fitness=0.929, RMSE=0.070, correction_xy=0.035 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390775.482829344] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390775.623307232] [global_localization]: ICP accepted: fitness=0.937, RMSE=0.068, correction_xy=0.013 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390776.189178496] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.070, correction_xy=0.003 m, correction_z=0.000 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390776.605003552] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390776.636004960] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.069, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390777.174888672] [global_localization]: ICP accepted: fitness=0.938, RMSE=0.070, correction_xy=0.013 m, correction_z=0.006 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390777.694138400] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.069, correction_xy=0.011 m, correction_z=0.006 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390777.790726240] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390778.122933024] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.071, correction_xy=0.009 m, correction_z=0.000 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390778.672729024] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.069, correction_xy=0.013 m, correction_z=0.003 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390779.202826112] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.070, correction_xy=0.016 m, correction_z=0.007 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390779.673665824] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.067, correction_xy=0.047 m, correction_z=0.001 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390780.056439264] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390780.121679648] [global_localization]: ICP accepted: fitness=0.939, RMSE=0.068, correction_xy=0.007 m, correction_z=0.002 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390780.627548384] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.069, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390781.124229024] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.068, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390781.653163744] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390781.673231936] [global_localization]: ICP accepted: fitness=0.942, RMSE=0.068, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390782.073475488] [global_localization]: ICP accepted: fitness=0.935, RMSE=0.069, correction_xy=0.033 m, correction_z=0.010 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390782.572482016] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.069, correction_xy=0.021 m, correction_z=0.002 m, correction_angle=0.16 deg
+[nav3d_planner-6] [INFO] [1796390782.655114080] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390783.075683296] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.067, correction_xy=0.013 m, correction_z=0.004 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390783.573981056] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.069, correction_xy=0.019 m, correction_z=0.004 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390783.736549568] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390784.076011104] [global_localization]: ICP accepted: fitness=0.932, RMSE=0.068, correction_xy=0.017 m, correction_z=0.008 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390784.574243296] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.069, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.03 deg
+[nav3d_planner-6] [INFO] [1796390784.753107424] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390785.078776960] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.068, correction_xy=0.000 m, correction_z=0.003 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390785.574614752] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.023 m, correction_z=0.004 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390785.760247840] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390786.072048192] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.069, correction_xy=0.020 m, correction_z=0.006 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390786.622068512] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.070, correction_xy=0.018 m, correction_z=0.009 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390787.123060352] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.069, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390787.571177376] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.018 m, correction_z=0.006 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390788.073042016] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.071, correction_xy=0.018 m, correction_z=0.003 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390788.572081184] [global_localization]: ICP accepted: fitness=0.965, RMSE=0.070, correction_xy=0.022 m, correction_z=0.006 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390789.122217888] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.068, correction_xy=0.016 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390789.728806464] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.069, correction_xy=0.028 m, correction_z=0.001 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390790.125934816] [global_localization]: ICP accepted: fitness=0.967, RMSE=0.069, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.25 deg
+[global_localization.py-4] [INFO] [1796390790.672910816] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.071, correction_xy=0.012 m, correction_z=0.004 m, correction_angle=0.27 deg
+[global_localization.py-4] [INFO] [1796390791.174963840] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.070, correction_xy=0.021 m, correction_z=0.008 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390791.631265984] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.071, correction_xy=0.012 m, correction_z=0.008 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390792.172294048] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.069, correction_xy=0.015 m, correction_z=0.004 m, correction_angle=0.24 deg
+[global_localization.py-4] [INFO] [1796390792.682828800] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.068, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390793.125689024] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390793.675518560] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.020 m, correction_z=0.000 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390794.072716256] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.019 m, correction_z=0.001 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390794.571849056] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.069, correction_xy=0.010 m, correction_z=0.001 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390795.074020608] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.067, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390795.632652640] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.007 m, correction_z=0.005 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390796.073520352] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.067, correction_xy=0.012 m, correction_z=0.004 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390796.572017504] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.068, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390797.132281056] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.068, correction_xy=0.025 m, correction_z=0.004 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390797.571865344] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.068, correction_xy=0.027 m, correction_z=0.004 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390798.073362656] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.070, correction_xy=0.007 m, correction_z=0.006 m, correction_angle=0.20 deg
+[global_localization.py-4] [INFO] [1796390798.624254464] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.067, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390799.122629472] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.069, correction_xy=0.001 m, correction_z=0.004 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390799.625265024] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.067, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390800.128353376] [global_localization]: ICP accepted: fitness=0.957, RMSE=0.068, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.08 deg
+[nav_velocity_bridge-1] [INFO] [1796390800.202020800] [nav_velocity_bridge]: New Goal received; waiting for its confirmed path
+[nav3d_planner-6] [INFO] [1796390800.209406336] [nav3d_planner]: 收到目标 [ -0.35 -23.85  -1.26] (frame=map)
+[global_localization.py-4] [INFO] [1796390800.574905664] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.069, correction_xy=0.007 m, correction_z=0.003 m, correction_angle=0.02 deg
+[global_localization.py-4] [INFO] [1796390801.126004992] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.014 m, correction_z=0.002 m, correction_angle=0.15 deg
+[nav3d_planner-6] [INFO] [1796390801.355054176] [nav3d_planner]: 完整路径 5.49 m / 281 点，耗时 0.25 s
+[global_localization.py-4] [INFO] [1796390801.573326784] [global_localization]: ICP accepted: fitness=0.963, RMSE=0.068, correction_xy=0.030 m, correction_z=0.003 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390802.122105664] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.068, correction_xy=0.012 m, correction_z=0.003 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390802.577684800] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.068, correction_xy=0.003 m, correction_z=0.004 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390803.124943648] [global_localization]: ICP accepted: fitness=0.964, RMSE=0.068, correction_xy=0.004 m, correction_z=0.008 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390803.623704192] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.016 m, correction_z=0.007 m, correction_angle=0.24 deg
+[nav3d_planner-6] [INFO] [1796390803.708788416] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390804.173142304] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.068, correction_xy=0.013 m, correction_z=0.000 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390804.576415584] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.068, correction_xy=0.018 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390805.121521600] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.069, correction_xy=0.010 m, correction_z=0.003 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390805.583777024] [global_localization]: ICP accepted: fitness=0.959, RMSE=0.069, correction_xy=0.010 m, correction_z=0.002 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390806.081402848] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.070, correction_xy=0.002 m, correction_z=0.001 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390806.581819168] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390807.126917248] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390807.625847904] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.071, correction_xy=0.005 m, correction_z=0.004 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390807.870117536] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390808.173976800] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.071, correction_xy=0.011 m, correction_z=0.007 m, correction_angle=0.19 deg
+[global_localization.py-4] [INFO] [1796390808.622462464] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.071, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390809.122159168] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.072, correction_xy=0.008 m, correction_z=0.008 m, correction_angle=0.05 deg
+[global_localization.py-4] [INFO] [1796390809.627689984] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.014 m, correction_z=0.005 m, correction_angle=0.26 deg
+[nav3d_planner-6] [INFO] [1796390809.853453344] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390810.072659968] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.016 m, correction_z=0.002 m, correction_angle=0.16 deg
+[global_localization.py-4] [INFO] [1796390810.673249888] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.070, correction_xy=0.004 m, correction_z=0.000 m, correction_angle=0.14 deg
+[nav3d_planner-6] [INFO] [1796390810.896806272] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390811.279653728] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.069, correction_xy=0.009 m, correction_z=0.004 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390811.694918656] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.069, correction_xy=0.016 m, correction_z=0.004 m, correction_angle=0.22 deg
+[global_localization.py-4] [INFO] [1796390812.126180672] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.070, correction_xy=0.011 m, correction_z=0.002 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390812.625461440] [global_localization]: ICP accepted: fitness=0.961, RMSE=0.068, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.17 deg
+[nav3d_planner-6] [INFO] [1796390812.909830944] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390813.128206784] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.070, correction_xy=0.013 m, correction_z=0.002 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390813.623285600] [global_localization]: ICP accepted: fitness=0.962, RMSE=0.069, correction_xy=0.017 m, correction_z=0.003 m, correction_angle=0.06 deg
+[nav3d_planner-6] [INFO] [1796390813.938307520] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390814.172779776] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.008 m, correction_z=0.001 m, correction_angle=0.17 deg
+[global_localization.py-4] [INFO] [1796390814.681668416] [global_localization]: ICP accepted: fitness=0.960, RMSE=0.070, correction_xy=0.028 m, correction_z=0.005 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390815.062146912] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390815.123348480] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.070, correction_xy=0.005 m, correction_z=0.000 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390815.623647136] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.015 m, correction_z=0.001 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390816.073239936] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.070, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390816.572067904] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390816.896633376] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390817.127739296] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.070, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.25 deg
+[global_localization.py-4] [INFO] [1796390817.634567040] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.070, correction_xy=0.009 m, correction_z=0.002 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390817.924221504] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390818.123326496] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.071, correction_xy=0.008 m, correction_z=0.007 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390818.623518112] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.069, correction_xy=0.031 m, correction_z=0.001 m, correction_angle=0.21 deg
+[global_localization.py-4] [INFO] [1796390819.073680512] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.003 m, correction_z=0.002 m, correction_angle=0.10 deg
+[nav3d_planner-6] [INFO] [1796390819.163552544] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390819.573547488] [global_localization]: ICP accepted: fitness=0.954, RMSE=0.069, correction_xy=0.010 m, correction_z=0.005 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390820.073450016] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.071, correction_xy=0.016 m, correction_z=0.003 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390820.574984096] [global_localization]: ICP accepted: fitness=0.958, RMSE=0.069, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390821.237960416] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.070, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390821.624105856] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.071, correction_xy=0.029 m, correction_z=0.001 m, correction_angle=0.11 deg
+[nav3d_planner-6] [INFO] [1796390821.657750880] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390822.181859904] [global_localization]: ICP accepted: fitness=0.956, RMSE=0.068, correction_xy=0.004 m, correction_z=0.001 m, correction_angle=0.01 deg
+[global_localization.py-4] [INFO] [1796390822.682425600] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.071, correction_xy=0.007 m, correction_z=0.006 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390823.182880128] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.071, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390823.624448480] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.073, correction_xy=0.015 m, correction_z=0.004 m, correction_angle=0.08 deg
+[nav3d_planner-6] [INFO] [1796390823.857279648] [nav3d_planner]: 收到"立刻重规划"请求(控制器前方有障碍)
+[global_localization.py-4] [INFO] [1796390824.182640544] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.071, correction_xy=0.005 m, correction_z=0.000 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390824.624990496] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.071, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390825.172840416] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.073, correction_xy=0.019 m, correction_z=0.001 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390825.572266784] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.070, correction_xy=0.007 m, correction_z=0.004 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390826.121636576] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.072, correction_xy=0.012 m, correction_z=0.006 m, correction_angle=0.14 deg
+[global_localization.py-4] [INFO] [1796390826.622187488] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.070, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390827.122551200] [global_localization]: ICP accepted: fitness=0.940, RMSE=0.071, correction_xy=0.017 m, correction_z=0.001 m, correction_angle=0.07 deg
+[global_localization.py-4] [INFO] [1796390827.581500640] [global_localization]: ICP accepted: fitness=0.943, RMSE=0.071, correction_xy=0.017 m, correction_z=0.001 m, correction_angle=0.23 deg
+[global_localization.py-4] [INFO] [1796390828.086675808] [global_localization]: ICP accepted: fitness=0.943, RMSE=0.071, correction_xy=0.009 m, correction_z=0.003 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390828.628167072] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.072, correction_xy=0.004 m, correction_z=0.004 m, correction_angle=0.18 deg
+[global_localization.py-4] [INFO] [1796390829.071535776] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.071, correction_xy=0.004 m, correction_z=0.002 m, correction_angle=0.12 deg
+[global_localization.py-4] [INFO] [1796390829.622806432] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.072, correction_xy=0.006 m, correction_z=0.000 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390830.122438272] [global_localization]: ICP accepted: fitness=0.952, RMSE=0.070, correction_xy=0.008 m, correction_z=0.000 m, correction_angle=0.02 deg
+[global_localization.py-4] [INFO] [1796390830.574104512] [global_localization]: ICP accepted: fitness=0.951, RMSE=0.072, correction_xy=0.006 m, correction_z=0.001 m, correction_angle=0.15 deg
+[global_localization.py-4] [INFO] [1796390831.121893152] [global_localization]: ICP accepted: fitness=0.953, RMSE=0.071, correction_xy=0.023 m, correction_z=0.006 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390831.574334912] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.072, correction_xy=0.006 m, correction_z=0.003 m, correction_angle=0.04 deg
+[global_localization.py-4] [INFO] [1796390832.121622560] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.070, correction_xy=0.008 m, correction_z=0.002 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390832.682168608] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.072, correction_xy=0.012 m, correction_z=0.002 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390833.085353632] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.073, correction_xy=0.007 m, correction_z=0.001 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390833.683319104] [global_localization]: ICP accepted: fitness=0.950, RMSE=0.071, correction_xy=0.003 m, correction_z=0.001 m, correction_angle=0.13 deg
+[global_localization.py-4] [INFO] [1796390834.122945792] [global_localization]: ICP accepted: fitness=0.955, RMSE=0.071, correction_xy=0.010 m, correction_z=0.004 m, correction_angle=0.11 deg
+[global_localization.py-4] [INFO] [1796390834.621983648] [global_localization]: ICP accepted: fitness=0.946, RMSE=0.070, correction_xy=0.005 m, correction_z=0.002 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390835.122123264] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.072, correction_xy=0.005 m, correction_z=0.001 m, correction_angle=0.03 deg
+[global_localization.py-4] [INFO] [1796390835.622150400] [global_localization]: ICP accepted: fitness=0.944, RMSE=0.070, correction_xy=0.011 m, correction_z=0.003 m, correction_angle=0.08 deg
+[global_localization.py-4] [INFO] [1796390836.122301856] [global_localization]: ICP accepted: fitness=0.948, RMSE=0.071, correction_xy=0.026 m, correction_z=0.003 m, correction_angle=0.06 deg
+[global_localization.py-4] [INFO] [1796390836.585567296] [global_localization]: ICP accepted: fitness=0.947, RMSE=0.070, correction_xy=0.011 m, correction_z=0.001 m, correction_angle=0.10 deg
+[global_localization.py-4] [INFO] [1796390837.122718016] [global_localization]: ICP accepted: fitness=0.945, RMSE=0.071, correction_xy=0.006 m, correction_z=0.003 m, correction_angle=0.09 deg
+[global_localization.py-4] [INFO] [1796390837.673803168] [global_localization]: ICP accepted: fitness=0.949, RMSE=0.071, correction_xy=0.017 m, correction_z=0.002 m, correction_angle=0.19 deg
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[fastlio_mapping-3] [INFO] [1796390837.837103904] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[nav_velocity_bridge-1] [INFO] [1796390837.837177696] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-11] [INFO] [1796390837.837415296] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-11] [INFO] [1796390837.837619072] [lifecycle_manager_nav3d]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_nav3d)
+[lifecycle_manager-11] [INFO] [1796390837.837697952] [lifecycle_manager_nav3d]: [34m[1mTerminating bond timer...[0m[0m
+[lidar_node-2] [INFO] [1796390837.837790752] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lidar_node-2] lidar_node: /home/unitree/dev/cyclonedds__noshm/cyclonedds-cxx-0.10.2/src/ddscxx/src/org/eclipse/cyclonedds/core/EntityDelegate.cpp:255: void org::eclipse::cyclonedds::core::EntityDelegate::prevent_callbacks(): Assertion `false' failed.
+[velocity_smoother-10] [INFO] [1796390837.838201088] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[velocity_smoother-10] [INFO] [1796390837.838326976] [velocity_smoother]: Running Nav2 LifecycleNode rcl preshutdown (velocity_smoother)
+[velocity_smoother-10] [INFO] [1796390837.838437696] [velocity_smoother]: Deactivating
+[velocity_smoother-10] [INFO] [1796390837.838484096] [velocity_smoother]: Destroying bond (velocity_smoother) to lifecycle manager.
+[velocity_smoother-10] [INFO] [1796390837.848988576] [velocity_smoother]: Cleaning up
+[velocity_smoother-10] [INFO] [1796390837.849125120] [velocity_smoother]: Destroying bond (velocity_smoother) to lifecycle manager.
+[velocity_smoother-10] [INFO] [1796390837.867680352] [velocity_smoother]: Destroying
+[lifecycle_manager-11] [INFO] [1796390837.870381760] [lifecycle_manager_nav3d]: Destroying lifecycle_manager_nav3d
+[ERROR] [lidar_node-2]: process has died [pid 75, exit code -6, cmd '/home/unitree/nav_ws/install/lidar_pkg/lib/lidar_pkg/lidar_node --ros-args -r __node:=lidar_bridge --params-file /tmp/launch_params_kkb6vfs4'].
+[INFO] [lifecycle_manager-11]: process has finished cleanly [pid 125]
+[INFO] [velocity_smoother-10]: process has finished cleanly [pid 122]
+[INFO] [nav_velocity_bridge-1]: process has finished cleanly [pid 73]
+[fastlio_mapping-3] Rebuild thread terminated normally
+[INFO] [fastlio_mapping-3]: process has finished cleanly [pid 77]
+[INFO] [nav3d_waypoints-7]: process has finished cleanly [pid 96]
+[INFO] [velocity_gate-12]: process has finished cleanly [pid 127]
+[INFO] [nav3d_planner-6]: process has finished cleanly [pid 85]
+[INFO] [nav_adapter-9]: process has finished cleanly [pid 112]
+[INFO] [nav3d_controller-8]: process has finished cleanly [pid 109]
+[INFO] [global_localization.py-4]: process has finished cleanly [pid 79]
+[INFO] [transform_fusion.py-5]: process has finished cleanly [pid 81]

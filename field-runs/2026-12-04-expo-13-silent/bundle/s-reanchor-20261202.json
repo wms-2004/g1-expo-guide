@@ -1,0 +1,22 @@
+{
+  "baseline": "2026-11-27 closer-run live-204039",
+  "previous_seed_xyz": [
+    -0.396,
+    0.041,
+    -1.2455582544207573
+  ],
+  "latest_seed_xyz": [
+    -0.626,
+    0.054,
+    -1.255063883960247
+  ],
+  "seed_yaw_deg": -75.05,
+  "first_heading_deg": -74.62694986582295,
+  "splice_from_old_route_m": 0.7061733734189024,
+  "first_leg_length_m": 5.041393981760963,
+  "current_route_length_m": 54.95311320516078,
+  "first_entry_max_curvature_m_inv": 0.9647267895571839,
+  "first_leg_min_surplus_over_guard_m": 0.21563358689526746,
+  "unchanged_legs": 11,
+  "unchanged_stations": 12
+}

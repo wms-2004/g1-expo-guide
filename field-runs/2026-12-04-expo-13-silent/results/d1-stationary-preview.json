@@ -1,0 +1,87 @@
+{
+  "state": "ok",
+  "turn_clearance": {
+    "S": {
+      "yaw_error_deg": 0.48,
+      "accepted": true
+    },
+    "A2": {
+      "turn_radius_m": 0.13999999999999999,
+      "reserve_m": 0.722,
+      "accepted": true
+    },
+    "C2": {
+      "turn_radius_m": 0.12999999999999998,
+      "reserve_m": 0.396,
+      "accepted": true
+    },
+    "F1": {
+      "turn_radius_m": 0.12999999999999998,
+      "reserve_m": 0.384,
+      "accepted": true
+    }
+  },
+  "stations": [
+    "S",
+    "A1",
+    "A2",
+    "B1",
+    "B2",
+    "C1",
+    "C2",
+    "D1",
+    "D2",
+    "E1",
+    "E2",
+    "F1",
+    "F2"
+  ],
+  "min_guard_surplus_m": 0.243,
+  "limit_m": 0.0,
+  "route_length_m": 53.949,
+  "route_start_error_m": 0.012,
+  "endpoint_errors_m": [
+    0.033,
+    0.003,
+    0.0,
+    0.034,
+    0.005,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pose_xy": [
+    -0.2502937563411475,
+    -1.0611826173856338
+  ],
+  "yaw": -2.4185055774034163,
+  "last_accepted": {
+    "state": "accepted",
+    "fitness": 0.933488237002614,
+    "rmse": 0.0689484224967741,
+    "correction_step": {
+      "xy": 0.006712745332921589,
+      "z": 0.0003297281083612172,
+      "angle": 0.0016426254940867136
+    },
+    "matching_points": {
+      "total": 5083,
+      "ceiling_removed": 73,
+      "used": 5010
+    },
+    "method": "full_cloud"
+  },
+  "bridge": "live disabled fsm=501 mode=0 sdk_ret=0 cmd_age=0.020704 health_age=0.020556",
+  "time": 1796390426.829982,
+  "independent_structure": {
+    "accepted": true,
+    "inlier_fraction": 0.9457364341085271,
+    "horizontal_support": 0.49175854273285236,
+    "separation": 0.1093116540061715
+  }
+}
